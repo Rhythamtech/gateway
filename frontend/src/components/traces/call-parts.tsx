@@ -28,6 +28,7 @@ import {
 } from "./shared"
 
 function AttemptError({ call }: { call: CallTraceItem }) {
+  const gatewayRejection = call.error_code === "model_not_found"
   const details = call.error_details
   const response = details?.provider_response
   const responseText =
@@ -52,6 +53,9 @@ function AttemptError({ call }: { call: CallTraceItem }) {
   const summary =
     details?.provider_message ??
     details?.message ??
+    (gatewayRejection
+      ? "The model does not exist or has been removed from the API."
+      : null) ??
     (call.status === "timeout"
       ? "The attempt timed out."
       : "The attempt failed.")
@@ -64,7 +68,11 @@ function AttemptError({ call }: { call: CallTraceItem }) {
     : "No error details were recorded for this attempt."
 
   return (
-    <Alert variant="destructive" role="group" aria-label="Attempt failure">
+    <Alert
+      variant="destructive"
+      role="group"
+      aria-label={gatewayRejection ? "Gateway rejection" : "Attempt failure"}
+    >
       <CircleAlert aria-hidden="true" />
       <AlertDescription className="min-w-0 gap-3">
         <p className="wrap-anywhere whitespace-pre-wrap">{visibleSummary}</p>
@@ -122,6 +130,15 @@ function AttemptError({ call }: { call: CallTraceItem }) {
         ) : null}
       </AlertDescription>
     </Alert>
+  )
+}
+
+export function GatewayRejection({ call }: { call: CallTraceItem }) {
+  return (
+    <section className="flex flex-col gap-2">
+      <h2 className="text-base font-semibold">Rejected by Gateway</h2>
+      <AttemptError call={call} />
+    </section>
   )
 }
 

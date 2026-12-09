@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from backend.auth.models import User
 from backend.core.config import settings
 from backend.core.database import SessionLocal
-from backend.core.errors import GatewayError
+from backend.core.errors import GatewayError, REQUEST_TIMEOUT_SECONDS
 from backend.credits.calculation import (
     MAX_AMOUNT,
     MICROCREDITS,
@@ -35,6 +35,7 @@ from backend.credits.models import (
     UserCredits,
     utcnow,
 )
+from backend.gateway.accounts.models import ProviderAccount
 from backend.gateway.provider_models.models import ProviderModel
 from backend.gateway.providers.models import Provider
 from backend.gateway.routing import RouteCandidate
@@ -275,6 +276,8 @@ def reserve_request_credits(
     request_id: str,
     requested_output_tokens: int | None,
     estimated_input_tokens: int,
+    *,
+    provider_account_id: str | None = None,
 ) -> CreditReservation:
     with SessionLocal.begin() as db:
         user = db.get(User, user_id)
@@ -378,6 +381,7 @@ def reserve_request_credits(
             api_key_id=api_key_id,
             provider_id=provider.id,
             provider_model_id=model.id,
+            provider_account_id=provider_account_id,
             rate_id=rate.id,
             tokens_per_credit_micros=rate.tokens_per_credit_micros,
             max_request_tokens=reserved_tokens,
@@ -395,14 +399,41 @@ def require_usage(db: Session, usage_id: str) -> CreditUsage:
     return usage
 
 
-def mark_dispatched(usage_id: str) -> None:
+def mark_dispatched(usage_id: str, *, account_generation: int | None = None) -> bool:
     with SessionLocal.begin() as db:
         usage = require_usage(db, usage_id)
         if usage.status != "reserved":
             raise GatewayError(
                 409, "invalid_credit_state", "Request is no longer reserved"
             )
+        if account_generation is not None:
+            account = db.get(ProviderAccount, usage.provider_account_id, with_for_update=True)
+            if (
+                account is None or account.generation != account_generation
+                or account.disconnected_at is not None or not account.credentials
+            ):
+                finish_usage(db, usage, release=True)
+                return False
         usage.status = "dispatched"
+        if usage.provider_account_id is not None:
+            usage.account_outcome = "started"
+        return True
+
+
+def record_account_outcome(usage_id: str, outcome: str) -> None:
+    with SessionLocal.begin() as db:
+        usage = require_usage(db, usage_id)
+        if usage.account_outcome == "started":
+            usage.account_outcome = outcome
+
+
+def release_rejected_account_dispatch(usage_id: str) -> None:
+    with SessionLocal.begin() as db:
+        usage = require_usage(db, usage_id)
+        if usage.status == "dispatched":
+            usage.account_outcome = "rejected"
+            usage.reason = "Provider account rejected the request before inference"
+            finish_usage(db, usage, release=True)
 
 
 def mark_for_review(usage_id: str, reason: str) -> None:
@@ -530,6 +561,16 @@ def release_undispatched_request(usage_id: str) -> None:
             finish_usage(db, usage, release=True)
 
 
+def release_unsent_dispatch(usage_id: str, reason: str) -> None:
+    with SessionLocal.begin() as db:
+        usage = require_usage(db, usage_id)
+        if usage.status == "dispatched":
+            if usage.provider_account_id is not None:
+                usage.account_outcome = None
+            usage.reason = f"Request was never sent to the provider. {reason}"[:1000]
+            finish_usage(db, usage, release=True)
+
+
 def usage_response(usage: CreditUsage, model_id: str | None) -> CreditUsageResponse:
     return CreditUsageResponse(
         id=usage.id,
@@ -614,7 +655,7 @@ def resolve_usage(
 
 
 def recover_pending_usage(stale_seconds: int) -> None:
-    cutoff = utcnow() - timedelta(seconds=stale_seconds)
+    cutoff = utcnow() - timedelta(seconds=max(stale_seconds, REQUEST_TIMEOUT_SECONDS))
     with SessionLocal.begin() as db:
         rows = (
             db.query(CreditUsage)
@@ -633,6 +674,9 @@ def recover_pending_usage(stale_seconds: int) -> None:
         for usage in rows:
             if usage.status == "usage_recorded":
                 finish_usage(db, usage)
+            elif usage.status == "reserved":
+                usage.reason = "Reservation expired before the request was dispatched"
+                finish_usage(db, usage, release=True)
             elif usage.updated_at.replace(tzinfo=cutoff.tzinfo) < cutoff:
                 usage.status = "needs_review"
                 usage.reason = (

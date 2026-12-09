@@ -25,7 +25,7 @@ import {
   RequestMessagesView,
   RequestParametersView,
 } from "./request-parts"
-import { AttemptTimeline } from "./call-parts"
+import { AttemptTimeline, GatewayRejection } from "./call-parts"
 
 export function TraceMetadataTable({ trace }: { trace: MessageTraceItem }) {
   const rows: Array<{
@@ -121,6 +121,12 @@ export function TraceMetadataTable({ trace }: { trace: MessageTraceItem }) {
 }
 
 export function TraceOverview({ trace }: { trace: MessageTraceDetail }) {
+  const rejection = trace.calls.find(
+    (call) => call.error_code === "model_not_found"
+  )
+  const attempts = trace.calls.filter(
+    (call) => call.error_code !== "model_not_found"
+  )
   const modelName = requestModel(trace.request)
   const totalTokens = (trace.input_tokens ?? 0) + (trace.output_tokens ?? 0)
   const messages = Array.isArray(trace.request?.messages)
@@ -218,7 +224,9 @@ export function TraceOverview({ trace }: { trace: MessageTraceDetail }) {
           >
             {trace.failed_call_count > 0
               ? `${trace.failed_call_count} failed attempt${trace.failed_call_count > 1 ? "s" : ""}`
-              : "All attempts succeeded"}
+              : trace.call_count === 0
+                ? "No provider was contacted"
+                : "All attempts succeeded"}
           </span>
         </div>
 
@@ -237,15 +245,17 @@ export function TraceOverview({ trace }: { trace: MessageTraceDetail }) {
         </div>
       </div>
 
+      {rejection ? <GatewayRejection call={rejection} /> : null}
+
       {/* 3. Provider attempts */}
-      <section className="flex flex-col gap-4">
-        <div className="flex items-center justify-between">
+      {attempts.length > 0 || !rejection ? (
+        <section className="flex flex-col gap-4">
           <h2 className="text-base font-semibold text-foreground">
             Provider attempts
           </h2>
-        </div>
-        <AttemptTimeline calls={trace.calls} />
-      </section>
+          <AttemptTimeline calls={attempts} />
+        </section>
+      ) : null}
 
       <Separator />
 

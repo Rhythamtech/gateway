@@ -65,30 +65,23 @@ const faqs = [
   <PublicHeader current="support" />
 
   <main class="bg-background text-foreground">
-    <div class="public-width grid gap-10 py-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-16 lg:py-20">
-      <div>
-        <h1 class="public-title font-semibold">Support</h1>
-        <div class="mt-8">
-          <SupportPortalAction client:load />
-        </div>
+    <section class="public-intro" aria-labelledby="support-title">
+      <div class="public-sky" aria-hidden="true"></div>
+      <div class="public-width">
+        <h1 id="support-title" class="public-title font-semibold">Support</h1>
         <nav
           aria-label="Developer resources"
-          class="mt-8 flex flex-wrap gap-x-5 gap-y-3 text-sm font-medium text-primary"
+          class="public-intro-links mt-5 flex flex-wrap gap-x-6 gap-y-3 text-sm font-medium"
         >
-          <a href="/docs" class="underline underline-offset-4">
-            Docs
-          </a>
-          <a
-            href={`${apiBaseUrl}/openapi.json`}
-            class="underline underline-offset-4"
-          >
-            OpenAPI JSON
-          </a>
-          <a href="/dashboard/playground" class="underline underline-offset-4">
-            Playground
-          </a>
+          <a href="/docs">Docs</a>
+          <a href={`${apiBaseUrl}/openapi.json`}>OpenAPI JSON</a>
+          <a href="/dashboard/playground">Playground</a>
         </nav>
       </div>
+    </section>
+
+    <div class="public-width grid items-start gap-10 py-8 sm:py-12 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-16">
+      <SupportPortalAction client:load />
 
       <section aria-labelledby="support-questions">
         <h2

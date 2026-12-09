@@ -2,7 +2,7 @@ import asyncio
 import json
 import logging
 import re
-from collections.abc import AsyncIterator
+from collections.abc import AsyncIterator, Callable
 from dataclasses import dataclass
 from datetime import datetime, timezone
 from typing import Any
@@ -59,6 +59,7 @@ class RuntimeProvider:
     protocol: str
     headers: dict[str, str]
     is_enabled: bool
+    kind: str = "api_key"
 
 
 # ---------------------------------------------------------------------------
@@ -152,6 +153,7 @@ def build_runtime_provider(provider: Provider) -> RuntimeProvider:
         protocol=provider.protocol,
         headers=custom_headers,
         is_enabled=provider.is_enabled,
+        kind=provider.kind,
     )
 
 
@@ -360,8 +362,9 @@ def to_provider_response(provider: Provider) -> ProviderResponse:
         id=provider.id,
         name=provider.name,
         aliases=provider.aliases,
-        base_url=provider.base_url,
+        base_url=provider.base_url if provider.kind == "api_key" else None,
         protocol=provider.protocol,
+        kind=provider.kind,
         is_enabled=provider.is_enabled,
         has_api_key=bool(provider.api_key),
         has_custom_header=bool(provider.custom_header),
@@ -388,9 +391,28 @@ def create_provider(
 ) -> ProviderResponse:
     name = validate_name(data.name)
     alias = validate_alias(data.aliases)
-    base_url = normalize_base_url(data.base_url)
-    protocol = validate_protocol(data.protocol)
-    custom_header = _normalize_custom_header(data.custom_header)
+    if data.kind == "api_key":
+        if data.base_url is None:
+            raise HTTPException(422, "base_url is required for API key providers")
+        base_url = normalize_base_url(data.base_url)
+        protocol = validate_protocol(data.protocol)
+        custom_header = _normalize_custom_header(data.custom_header)
+    else:
+        from backend.gateway.accounts.adapter import get_adapter
+
+        from backend.gateway.accounts.identity import get_identity_client
+
+        adapter = get_adapter(data.kind)
+        identity = get_identity_client(data.kind)
+        if adapter is None and identity is None:
+            raise HTTPException(503, "Provider sign-in is unavailable")
+        if data.base_url is not None or data.api_key is not None or data.custom_header is not None:
+            raise HTTPException(400, "Login providers use provider-managed connections")
+        base_url = data.kind
+        protocol = adapter.protocol if adapter else "openai"
+        if identity is not None and data.initial_credits is not None:
+            raise HTTPException(400, "Identity connections do not use credits")
+        custom_header = None
 
     _ensure_alias_available(db, alias)
 
@@ -403,11 +425,16 @@ def create_provider(
             encrypt_secret(custom_header) if custom_header is not None else None
         ),
         protocol=protocol,
+        kind=data.kind,
         is_enabled=True,
     )
 
     db.add(provider)
-    db.flush()
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        raise HTTPException(409, "A provider already uses that alias or identity type") from None
 
     if data.initial_credits is not None:
         from backend.credits.calculation import to_microcredits
@@ -454,6 +481,8 @@ def update_provider(
 ) -> ProviderResponse:
     provider = get_provider_or_404(db, provider_id)
     supplied = data.model_fields_set
+    if provider.kind != "api_key" and supplied & {"base_url", "api_key", "custom_header", "protocol"}:
+        raise HTTPException(400, "Login providers use provider-managed connections")
     details: dict[str, Any] = {}
 
     if "name" in supplied and data.name is not None:
@@ -817,8 +846,11 @@ async def call_provider(
     try:
         url = provider_api_url(provider.base_url, suffix)
     except HTTPException:
-        raise GatewayError(500, "configuration_error", "Provider base URL is invalid") from None
+        raise GatewayError(
+            500, "configuration_error", "Provider base URL is invalid", proven_unsent=True
+        ) from None
 
+    received_headers = False
     try:
         request = get_client().build_request(
             "POST",
@@ -827,6 +859,7 @@ async def call_provider(
             json=payload,
         )
         response = await get_client().send(request, stream=True)
+        received_headers = True
         if response.status_code >= 400:
             check_tools = (
                 detect_tool_rejection
@@ -864,21 +897,55 @@ async def call_provider(
             finally:
                 await response.aclose()
     except (httpx.ConnectError, httpx.ConnectTimeout, httpx.WriteError) as error:
-        # Connection-stage failure: nothing reached the provider.
         raise GatewayError(
-            502, "dispatch_failed", "Provider request could not be dispatched"
+            502,
+            "dispatch_failed",
+            "Provider request could not be dispatched",
+            proven_unsent=not received_headers and not isinstance(error, httpx.WriteError),
         ) from error
-    except httpx.TimeoutException:
-        raise GatewayError(504, "upstream_timeout", "Provider request timed out")
+    except httpx.TimeoutException as error:
+        raise GatewayError(
+            504,
+            "upstream_timeout",
+            "Provider request timed out",
+            proven_unsent=not received_headers and isinstance(error, httpx.PoolTimeout),
+        ) from error
     except httpx.HTTPError:
         raise GatewayError(502, "upstream_error", "Provider request failed")
 
     return response
 
 
-async def read_sse_data(response: httpx.Response) -> AsyncIterator[dict[str, Any]]:
+async def read_sse_data(
+    response: httpx.Response, *, on_malformed_data: Callable[[], None] | None = None
+) -> AsyncIterator[dict[str, Any]]:
     buffer = ""
     event_name = ""
+
+    def parse_line(line: str) -> dict[str, Any] | None:
+        nonlocal event_name
+        line = line.rstrip("\r")
+        if line.startswith("event:"):
+            event_name = line.removeprefix("event:").strip()
+        if not line.startswith("data:"):
+            return None
+
+        data = line.removeprefix("data:").strip()
+        if data == "[DONE]":
+            return {"done": True}
+        if not data:
+            return None
+        try:
+            parsed = json.loads(data)
+        except json.JSONDecodeError:
+            parsed = None
+        if isinstance(parsed, dict):
+            if event_name:
+                parsed["event"] = event_name
+            return parsed
+        if on_malformed_data is not None:
+            on_malformed_data()
+        return None
 
     try:
         async for raw_chunk in response.aiter_text():
@@ -886,26 +953,12 @@ async def read_sse_data(response: httpx.Response) -> AsyncIterator[dict[str, Any
 
             while "\n" in buffer:
                 line, buffer = buffer.split("\n", 1)
-                line = line.rstrip("\r")
-
-                if line.startswith("event:"):
-                    event_name = line.removeprefix("event:").strip()
-                elif line.startswith("data:"):
-                    data = line.removeprefix("data:").strip()
-
-                    if data == "[DONE]":
-                        yield {"done": True}
-                        continue
-
-                    if data:
-                        try:
-                            parsed = json.loads(data)
-                        except json.JSONDecodeError:
-                            continue
-
-                        if isinstance(parsed, dict):
-                            if event_name:
-                                parsed["event"] = event_name
-                            yield parsed
+                event = parse_line(line)
+                if event is not None:
+                    yield event
+        if buffer:
+            event = parse_line(buffer)
+            if event is not None:
+                yield event
     finally:
         await response.aclose()

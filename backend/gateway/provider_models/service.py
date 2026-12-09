@@ -10,12 +10,16 @@ from fastapi import HTTPException, status
 from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
+from starlette.concurrency import run_in_threadpool
 
 from backend.core.config import settings
+from backend.core.database import SessionLocal
 from backend.core.header_safety import build_headers
 from backend.core.http_safety import ensure_safe_outbound_url, provider_api_url
 from backend.credits.calculation import MICROCREDITS, format_credits
 from backend.credits.models import ModelCreditRate
+from backend.gateway.accounts.adapter import get_adapter
+from backend.gateway.accounts.models import ProviderAccount
 from backend.gateway.model_groups.models import ModelGroup, ModelGroupMember
 from backend.gateway.model_groups.service import list_enabled_groups
 from backend.gateway.provider_models.dtos import (
@@ -65,6 +69,32 @@ def list_available_models(db: Session) -> list[tuple[ProviderModel, Provider]]:
     )
 
     return [(model, provider) for model, provider in rows]
+
+
+def list_login_models(db: Session) -> list[tuple[ProviderModel, Provider]]:
+    accounts_by_provider = defaultdict(list)
+    for provider_id, model_names in db.execute(
+        select(ProviderAccount.provider_id, ProviderAccount.model_names).where(
+            ProviderAccount.credentials.is_not(None),
+            ProviderAccount.disconnected_at.is_(None),
+        )
+    ):
+        accounts_by_provider[provider_id].append(json.loads(model_names) if model_names is not None else None)
+    if not accounts_by_provider:
+        return []
+
+    # Group identifiers take precedence during route resolution, including
+    # disabled groups that reserve a name.
+    group_ids = set(db.scalars(select(ModelGroup.model_id)))
+    return [
+        (model, provider) for model, provider in list_available_models(db)
+        if provider.kind != "api_key" and get_adapter(provider.kind) is not None
+        and model.model_id not in group_ids
+        and any(
+            names is None or model.model_name in names
+            for names in accounts_by_provider[provider.id]
+        )
+    ]
 
 
 def list_provider_models(db: Session, provider_id: str) -> list[ProviderModelResponse]:
@@ -415,11 +445,23 @@ def _persist_models(
     )
 
 
+def _persist_login_models(provider_id: str, model_names: list[str]) -> ModelSyncResponse:
+    with SessionLocal() as db:
+        return _persist_models(db, provider_id, model_names)
+
+
 async def sync_provider_models(
     db: Session,
     provider_id: str,
 ) -> ModelSyncResponse:
     provider = get_provider_or_404(db, provider_id)
+    if provider.kind != "api_key":
+        from backend.gateway.accounts.service import discover_models
+
+        kind = provider.kind
+        db.rollback()
+        model_names = await discover_models(provider_id, kind, MAX_MODEL_NAME_LENGTH)
+        return await run_in_threadpool(_persist_login_models, provider_id, model_names)
 
     try:
         runtime = build_runtime_provider(provider)

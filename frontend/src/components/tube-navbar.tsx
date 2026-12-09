@@ -93,6 +93,7 @@ export function TubeNavbar({ current, inFlow = false }: TubeNavbarProps) {
               <a
                 key={link.id}
                 href={link.href}
+                aria-current={isActive ? "page" : undefined}
                 className={cn(
                   "rounded-full px-3.5 py-1.5 transition-colors",
                   isActive
@@ -139,12 +140,11 @@ export function TubeNavbar({ current, inFlow = false }: TubeNavbarProps) {
               </a>
               <a
                 href="/signup"
-                className={buttonVariants({
-                  variant: "default",
-                  size: "sm",
-                  className:
-                    "h-8 rounded-full px-3.5 text-xs font-medium shadow-xs",
-                })}
+                className={cn(
+                  buttonVariants({ size: "sm" }),
+                  "rounded-full px-3.5 text-xs shadow-xs",
+                  inFlow && "public-primary-capsule"
+                )}
               >
                 Get Started
               </a>
@@ -186,6 +186,7 @@ export function TubeNavbar({ current, inFlow = false }: TubeNavbarProps) {
                     <a
                       key={link.id}
                       href={link.href}
+                      aria-current={current === link.id ? "page" : undefined}
                       onClick={() => setIsOpen(false)}
                       className={cn(
                         "flex items-center justify-between rounded-lg px-3 py-2 text-sm font-medium transition-colors",

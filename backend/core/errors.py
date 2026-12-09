@@ -18,6 +18,7 @@ class GatewayError(Exception):
         provider_status: int | None = None,
         provider_response: object = None,
         automatic_tool_choice_rejected: bool = False,
+        proven_unsent: bool = False,
     ):
         self.status_code = status_code
         self.code = code
@@ -25,6 +26,7 @@ class GatewayError(Exception):
         self.provider_status = provider_status
         self.provider_response = provider_response
         self.automatic_tool_choice_rejected = automatic_tool_choice_rejected
+        self.proven_unsent = proven_unsent
         super().__init__(message)
 
 
@@ -39,5 +41,7 @@ REQUEST_TIMEOUT_SECONDS = 300
 REQUEST_TIMEOUT_MESSAGE = "The request exceeded the five-minute time limit."
 
 
-def request_timeout() -> GatewayError:
-    return GatewayError(504, "request_timeout", REQUEST_TIMEOUT_MESSAGE)
+def request_timeout(*, proven_unsent: bool = False) -> GatewayError:
+    return GatewayError(
+        504, "request_timeout", REQUEST_TIMEOUT_MESSAGE, proven_unsent=proven_unsent
+    )

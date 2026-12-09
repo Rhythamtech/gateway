@@ -1,3 +1,83 @@
+.public-sky {
+  --sky-glow: #438cfd;
+  --sky-crown: #253cad;
+  --sky-center: #1059ae;
+  --sky-horizon: #8fdde9;
+  background:
+    radial-gradient(ellipse at 90% 4%, var(--sky-glow), transparent 58%),
+    linear-gradient(172deg, var(--sky-crown), var(--sky-center) 61%, var(--sky-horizon) 96%);
+}
+
+.dark .public-sky {
+  --sky-glow: #41448e;
+  --sky-crown: #0a122b;
+  --sky-center: #152c55;
+  --sky-horizon: #142039;
+}
+
+.public-sky::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  pointer-events: none;
+  background-image:
+    linear-gradient(#e1f2ff12 1px, transparent 1px),
+    linear-gradient(90deg, #e1f2ff12 1px, transparent 1px);
+  background-size: clamp(5rem, 13vw, 13rem) clamp(5rem, 13vw, 13rem);
+  background-position: center top;
+}
+
+.public-intro {
+  position: relative;
+  isolation: isolate;
+  padding-block: clamp(7rem, 13vw, 9rem) 6rem;
+  color: white;
+}
+
+.public-intro .public-sky {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  mask-image: linear-gradient(to bottom, black calc(100% - 5rem), transparent);
+}
+
+.public-intro-links a {
+  text-decoration: underline;
+  text-underline-offset: 0.25em;
+}
+
+.public-intro-links a:hover {
+  text-decoration-thickness: 2px;
+}
+
+.public-intro-links a:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 4px;
+}
+
+.public-primary-capsule {
+  border-radius: 9999px;
+  background-color: white;
+  color: #164b94;
+  box-shadow: var(--shadow-sm);
+}
+
+.public-primary-capsule:hover {
+  background-color: var(--color-blue-50);
+}
+
+.public-primary-capsule:focus-visible {
+  outline: 2px solid #164b94;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .public-primary-capsule:hover {
+    translate: 0 -2px;
+  }
+}
+
 .public-width {
   width: min(calc(100% - 2.5rem), 72rem);
   margin-inline: auto;

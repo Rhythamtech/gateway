@@ -295,13 +295,128 @@ export async function deleteApiKey(keyId: string): Promise<void> {
 }
 
 export type ProviderProtocol = "openai" | "anthropic"
+export type LoginProviderKind =
+  "codex_login" | "antigravity_login" | "chatgpt_identity" | "google_identity"
+
+export function isIdentityProvider(kind: string) {
+  return kind === "chatgpt_identity" || kind === "google_identity"
+}
+export type ProviderKind = "api_key" | LoginProviderKind
+
+export const loginProviderNames: Record<LoginProviderKind, string> = {
+  codex_login: "Codex Login",
+  antigravity_login: "Antigravity Login",
+  chatgpt_identity: "Sign in with ChatGPT",
+  google_identity: "Sign in with Google",
+}
+
+export type ProviderSignIn = {
+  flow_id: string
+  authorization_url: string
+  expires_at: string
+}
+
+export type ProviderAccount = {
+  id: string
+  label: string
+  status:
+    "connected" | "reconnect_required" | "disconnected" | "rate_limit" | "quota"
+  cooldown_until: string | null
+}
+
+export type ProviderQuota = {
+  name: string
+  unit: string | null
+  limit: number | null
+  remaining: number | null
+  reset_at: string | null
+}
+
+export type ProviderAccountMatrix = {
+  since: string
+  accounts: (ProviderAccount & {
+    provider_quotas: ProviderQuota[] | null
+    gateway_usage: {
+      attempts: number
+      served_requests: number
+      input_tokens: number | null
+      output_tokens: number | null
+    }
+  })[]
+}
+
+export function listProviderLoginCapabilities(signal?: AbortSignal) {
+  return authenticatedRequest<
+    { kind: LoginProviderKind; available: boolean }[]
+  >("/provider/login-capabilities", { signal })
+}
+
+export function listProviderAccounts(providerId: string, signal?: AbortSignal) {
+  return authenticatedRequest<ProviderAccount[]>(
+    `/provider/${providerId}/accounts`,
+    { signal }
+  )
+}
+
+export function completeProviderIdentity(providerId: string, flowId: string) {
+  return authenticatedRequest<ProviderAccount>(
+    `/provider/${providerId}/accounts/identity/${encodeURIComponent(flowId)}/complete`,
+    { method: "POST" }
+  )
+}
+
+export function getProviderAccountUsage(
+  providerId: string,
+  signal?: AbortSignal
+) {
+  return authenticatedRequest<ProviderAccountMatrix>(
+    `/provider/${providerId}/accounts/usage`,
+    { signal }
+  )
+}
+
+export function startProviderSignIn(providerId: string, accountId?: string) {
+  const action = accountId ? `${accountId}/reconnect` : "sign-in"
+  return authenticatedRequest<ProviderSignIn>(
+    `/provider/${providerId}/accounts/${action}`,
+    { method: "POST" }
+  )
+}
+
+export function completeProviderSignIn(
+  providerId: string,
+  flowId: string,
+  callback: { code: string; state: string }
+) {
+  return authenticatedRequest<ProviderAccount>(
+    `/provider/${providerId}/accounts/sign-in/${flowId}/complete`,
+    {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(callback),
+    }
+  )
+}
+
+export function disconnectProviderAccount(
+  providerId: string,
+  accountId: string
+) {
+  return authenticatedRequest<void>(
+    `/provider/${providerId}/accounts/${accountId}`,
+    {
+      method: "DELETE",
+    }
+  )
+}
 
 export type Provider = {
   id: string
   name: string
   aliases: string
-  base_url: string
+  base_url: string | null
   protocol: ProviderProtocol
+  kind: ProviderKind
   is_enabled: boolean
   has_api_key: boolean
   has_custom_header: boolean
@@ -336,8 +451,9 @@ export type ProviderSyncResult = {
 export type ProviderInput = {
   name: string
   aliases: string
-  base_url: string
-  protocol: ProviderProtocol
+  base_url?: string
+  protocol?: ProviderProtocol
+  kind?: ProviderKind
   api_key?: string
   custom_header?: Record<string, string>
   initial_credits?: string

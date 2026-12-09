@@ -104,9 +104,11 @@ export function MessageRow({ item }: { item: MessageTraceItem }) {
               : "text-muted-foreground"
           )}
         >
-          {item.failed_call_count > 0
-            ? `${item.failed_call_count} failed`
-            : `${item.successful_call_count} succeeded`}
+          {item.call_count === 0
+            ? "No provider contacted"
+            : item.failed_call_count > 0
+              ? `${item.failed_call_count} failed`
+              : `${item.successful_call_count} succeeded`}
         </span>
       </TableCell>
 

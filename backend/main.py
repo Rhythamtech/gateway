@@ -21,7 +21,9 @@ from backend.auth.models import User
 from backend.api_keys import models as api_key_models  # noqa: F401
 from backend.api_keys.controller import router as api_keys_router
 from backend.api_keys.middleware import APIKeyAuthMiddleware
-from backend.core.database import write_engine
+from backend.core import database
+from backend.core.config import settings
+from backend.core.migrations import run_pending_migrations
 from backend.core.errors import GatewayError
 from backend.announcements import models as announcement_models  # noqa: F401
 from backend.announcements.controller import router as announcements_router
@@ -35,6 +37,10 @@ from backend.credits.reconciliation import reconcile_credits
 from backend.support import models as support_models  # noqa: F401
 from backend.support.controller import router as support_router
 from backend.gateway.chat.controller import router as chat_router
+from backend.gateway.accounts import models as account_models  # noqa: F401
+from backend.gateway.accounts.controller import router as accounts_router
+from backend.gateway.accounts import adapters as account_adapters  # noqa: F401
+from backend.gateway.accounts.identity import CallbackAccessFilter
 from backend.gateway.messages.controller import router as messages_router
 from backend.gateway.model_groups import models as model_group_models  # noqa: F401
 from backend.gateway.model_groups.controller import router as model_groups_router
@@ -57,10 +63,18 @@ from backend.users.controller import router as users_router
 from backend.users import audit as user_audit_models  # noqa: F401
 
 logger = logging.getLogger(__name__)
+logging.getLogger("uvicorn.access").addFilter(CallbackAccessFilter())
 
 
 @asynccontextmanager
-async def lifespan(_: FastAPI):
+async def lifespan(application: FastAPI):
+    if settings.APP_ENV == "development":
+        def initialize_sqlite() -> None:
+            database.Base.metadata.create_all(bind=database.write_engine)
+            run_pending_migrations(database.write_engine)
+
+        await asyncio.to_thread(initialize_sqlite)
+
     # OpenTelemetry span recording (see docs/tracing.md).
     setup_telemetry(app)
 
@@ -120,6 +134,7 @@ app.include_router(messages_router)
 app.include_router(responses_router)
 app.include_router(models_gateway_router)
 app.include_router(models_catalog_router)
+app.include_router(accounts_router)
 app.include_router(providers_router)
 app.include_router(provider_models_router)
 app.include_router(traces_router)
@@ -315,6 +330,11 @@ async def handle_validation_error(
 
     if request.url.path.startswith("/provider"):
         # Provider-management requests use 400 for malformed input.
+        if "/accounts/sign-in/" in request.url.path:
+            return JSONResponse(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                content={"detail": "Sign-in callback is invalid"},
+            )
         return JSONResponse(
             status_code=status.HTTP_400_BAD_REQUEST,
             content={"detail": jsonable_encoder(error.errors())},
@@ -387,7 +407,7 @@ async def health() -> dict:
 @app.get("/ready")
 async def readiness() -> dict:
     def check_database():
-        with write_engine.connect() as connection:
+        with database.write_engine.connect() as connection:
             connection.execute(text("SELECT 1"))
     try:
         await asyncio.to_thread(check_database)

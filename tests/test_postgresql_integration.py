@@ -1,7 +1,9 @@
 """PostgreSQL-only concurrency checks; set TEST_POSTGRES_URL to enable."""
 import os
 from concurrent.futures import ThreadPoolExecutor
+from datetime import timedelta
 from decimal import Decimal
+from threading import Barrier
 from uuid import uuid4
 
 import pytest
@@ -13,6 +15,7 @@ from backend.auth.models import User, UserRole
 from backend.api_keys.models import APIKey
 from backend.credits import service
 from backend.credits.dtos import CreditAddition, ModelRateUpdate
+from backend.credits.models import CreditEntry, CreditUsage, utcnow
 from backend.gateway.providers.models import Provider
 from backend.gateway.provider_models.models import ProviderModel
 from backend.gateway.routing import RouteCandidate
@@ -72,6 +75,64 @@ def test_concurrent_reservations_and_settlement(postgres_sessions):
             balance = service.get_balance(db, owner, owner_id)
             assert balance.remaining_credits == '0.000000'
             assert balance.reserved_credits == '0.000000'
+
+
+def test_dispatch_and_reconciliation_race(postgres_sessions):
+    addition = CreditAddition(credits=Decimal("20"), idempotency_key="fund-race", reason="test")
+    service.add_credits("user", "u", addition, "u")
+    service.add_credits("provider", "p", addition, "u")
+    service.set_model_rate(
+        "m", ModelRateUpdate(tokens_per_credit=Decimal("10"), max_request_tokens=1000), "u"
+    )
+    candidate = RouteCandidate("a", "p", "m", "m", None, "openai")
+    hold = service.reserve_request_credits(candidate, "u", "key", "request", 100, 100)
+    with postgres_sessions.begin() as db:
+        db.get(CreditUsage, hold.usage_id).updated_at = utcnow() - timedelta(hours=1)
+    start = Barrier(2)
+
+    def dispatch():
+        start.wait(timeout=10)
+        try:
+            service.mark_dispatched(hold.usage_id)
+        except GatewayError as error:
+            assert error.code == "invalid_credit_state"
+            return False
+        return True
+
+    def reconcile():
+        start.wait(timeout=10)
+        service.recover_pending_usage(900)
+
+    with ThreadPoolExecutor(max_workers=2) as pool:
+        dispatched = pool.submit(dispatch)
+        reconciled = pool.submit(reconcile)
+        won_dispatch = dispatched.result(timeout=10)
+        reconciled.result(timeout=10)
+
+    with postgres_sessions() as db:
+        assert db.get(CreditUsage, hold.usage_id).status == (
+            "dispatched" if won_dispatch else "released"
+        )
+    unsent = hold
+    if not won_dispatch:
+        unsent = service.reserve_request_credits(candidate, "u", "key", "retry", 100, 100)
+        service.mark_dispatched(unsent.usage_id)
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        list(pool.map(
+            lambda _: service.release_unsent_dispatch(unsent.usage_id, "Connection failed"),
+            range(4),
+        ))
+    with postgres_sessions() as db:
+        for usage_id in {hold.usage_id, unsent.usage_id}:
+            assert db.get(CreditUsage, usage_id).status == "released"
+            entries = db.query(CreditEntry).filter_by(usage_id=usage_id).all()
+            assert len(entries) == 2
+            assert {entry.owner_type for entry in entries} == {"user", "provider"}
+            assert all(entry.amount == 0 for entry in entries)
+        for owner, owner_id in (("user", "u"), ("provider", "p")):
+            balance = service.get_balance(db, owner, owner_id)
+            assert balance.remaining_credits == "20.000000"
+            assert balance.reserved_credits == "0.000000"
 
 
 def test_concurrent_rate_limit(postgres_sessions, monkeypatch):

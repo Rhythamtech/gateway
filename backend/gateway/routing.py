@@ -31,6 +31,7 @@ import random
 from dataclasses import dataclass
 
 from backend.core.database import SessionLocal
+from backend.gateway.accounts.identity import IDENTITY_KINDS
 from backend.core.errors import model_not_found
 from backend.gateway.model_groups.models import ModelGroup, ModelGroupMember
 from backend.gateway.provider_models.models import ProviderModel
@@ -54,6 +55,7 @@ class RouteCandidate:
     protocol: str
     requested_model: str | None = None
     runtime_fallback: bool = False
+    provider_kind: str = "api_key"
 
 
 def _sorted_members(
@@ -82,7 +84,7 @@ def _eligible(members: list[tuple[ProviderModel, Provider, int, int]]) -> list[t
     return [
         (model, provider, weight, priority)
         for model, provider, weight, priority in members
-        if provider.is_enabled and model.is_available
+        if provider.is_enabled and model.is_available and provider.kind not in IDENTITY_KINDS
     ]
 
 
@@ -177,6 +179,7 @@ def plan_with_db(db: Session, model: str) -> list[RouteCandidate]:
                     protocol=str(provider.protocol),
                     requested_model=model,
                     runtime_fallback=group.routing_strategy == "runtime_fallback",
+                    provider_kind=provider.kind,
                 )
             )
         if not candidates:
@@ -186,7 +189,7 @@ def plan_with_db(db: Session, model: str) -> list[RouteCandidate]:
     # Configuration-based routing: a single fixed candidate.
     provider_alias, upstream_model = resolve_model(model, db)
     row = db.query(Provider).filter(Provider.aliases == provider_alias).first()
-    if row is None or not row.is_enabled:
+    if row is None or not row.is_enabled or row.kind in IDENTITY_KINDS:
         raise model_not_found(model)
 
     provider_model = (
@@ -210,5 +213,6 @@ def plan_with_db(db: Session, model: str) -> list[RouteCandidate]:
             gateway_model_id=None,
             protocol=str(row.protocol),
             requested_model=model,
+            provider_kind=row.kind,
         )
     ]

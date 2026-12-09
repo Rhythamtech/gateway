@@ -5,12 +5,24 @@ registry.
 
 ## Running
 
-Configure `DATABASE_URL` and the secrets in `.env`, then apply the PostgreSQL
-schema before starting the API:
+Copy `.env.example` to `.env` and configure the secrets. Set `APP_ENV`
+explicitly for every deployment.
+
+For local development, leave `APP_ENV=development` in `.env`. The API
+initializes and migrates the repository's `app.db` SQLite file at startup.
+
+```bash
+uv run uvicorn backend.main:app --reload
+```
+
+For production, set `APP_ENV=production` and `DATABASE_URL` to a PostgreSQL
+connection URL with the hosted server's required SSL options, then migrate
+before starting the API. Existing hosted deployments must set
+`APP_ENV=production` before upgrading.
 
 ```bash
 uv run alembic upgrade head
-uv run uvicorn backend.main:app --reload
+uv run uvicorn backend.main:app
 ```
 
 ## Provider management
@@ -33,6 +45,44 @@ API keys and custom headers are encrypted at rest and are never returned by any
 endpoint. Public model IDs are generated as `{aliases}/{upstream_model_name}`
 and keep the upstream identifier unchanged. Changing a provider alias
 regenerates every affected model ID in the same transaction.
+
+### Provider accounts
+
+The provider picker includes **Codex Login** and **Antigravity Login**.
+Superusers manage accounts on the provider detail page: open the provider
+sign-in page, complete sign-in in the browser, and paste the final callback
+address into the sign-in dialog to finish connecting (Codex redirects to
+`http://localhost:1455/auth/callback`; Antigravity to
+`http://localhost:8080/callback`, so copy the address from the browser even
+though the page itself will not load). The page shows provider-reported quota
+windows alongside seven days of gateway-recorded attempts and served requests.
+Model sync imports the connected accounts' live model catalog, and gateway
+clients continue using their existing gateway API keys. Text and function
+tool calls are supported in streaming and non-streaming modes. Codex OAuth
+defaults can be overridden with the `CODEX_OAUTH_*` environment settings.
+For Antigravity sign-in, set `ANTIGRAVITY_OAUTH_CLIENT_ID` and
+`ANTIGRAVITY_OAUTH_CLIENT_SECRET` in the backend environment.
+
+### ChatGPT and Google identity linking
+
+**Sign in with ChatGPT** and **Sign in with Google** link provider identities
+on the provider detail page. Each identity provider can hold multiple linked
+accounts. Model access and subscription quotas require a separate integration.
+
+Register a web OAuth client for each provider. For ChatGPT, use the client and
+token authentication method supplied by OpenAI. For Google, configure a Google
+OAuth web application. Set the corresponding `*_IDENTITY_CLIENT_ID`,
+`*_IDENTITY_CLIENT_SECRET` when required, and `*_IDENTITY_REDIRECT_URI` in the
+backend environment. Set `IDENTITY_DASHBOARD_ORIGIN` to the dashboard origin.
+For Compose, register these exact callback paths on the deployed origin:
+
+- `/api/provider/identity/callback/chatgpt_identity`
+- `/api/provider/identity/callback/google_identity`
+
+For a directly exposed API, omit the `/api` prefix and use the API origin.
+Suppress callback URLs and query strings in any additional proxy or platform
+request logs. In production, run `alembic upgrade head` to enforce one identity
+provider per issuer before using the options.
 
 ## Configuration
 
@@ -83,7 +133,8 @@ share one origin through nginx. The image uses the committed uv and npm locks.
    Put the generated values in `JWT_SECRET_KEY` and
    `PROVIDER_ENCRYPTION_KEY` in `.env`. Keep both safe and retain the same
    encryption key across restarts and restores. Set `DATABASE_URL` to the
-   provider's PostgreSQL connection URL including required SSL options. Keep the
+   provider's PostgreSQL connection URL including required SSL options. Compose
+   sets `APP_ENV=production` for the API and its migration command. Keep the
    database and API in the same region to reduce network latency.
 
 2. Start the services:

@@ -271,13 +271,13 @@ def record_attempt(
         )
         db.flush()
 
-        # One row per daily aggregate that applies to this attempt: API key,
-        # gateway model, the per-user model slice, and the user's own totals.
-        for table, pk_columns in aggregate_targets(
+        # Gateway model lookup rejections are request diagnostics only.
+        targets = [] if error_code == "model_not_found" else aggregate_targets(
             user_id=user_id,
             api_key_id=api_key_id,
             gateway_model_id=gateway_model_id,
-        ):
+        )
+        for table, pk_columns in targets:
             bump_daily_usage(
                 db,
                 table,
@@ -536,6 +536,11 @@ def expire_pending_attempts() -> int:
 # ---------------------------------------------------------------------------
 
 
+def _is_provider_attempt():
+    # The stored diagnostics row for a gateway 404 is kept on request detail.
+    return LLMCallTrace.error_code.is_distinct_from("model_not_found")
+
+
 def _aggregate_message_rows(
     db: Session,
     trace_id: str | None = None,
@@ -551,12 +556,12 @@ def _aggregate_message_rows(
         LLMMessageTrace.created_at.label("created_at"),
         LLMMessageTrace.finished_at.label("finished_at"),
         func.min(LLMCallTrace.api_key_id).label("api_key_id"),
-        func.count(LLMCallTrace.id).label("call_count"),
+        func.count(case((_is_provider_attempt(), LLMCallTrace.id))).label("call_count"),
         func.coalesce(
             func.sum(case((LLMCallTrace.status == STATUS_SUCCESS, 1), else_=0)), 0
         ).label("successful_call_count"),
         func.coalesce(
-            func.sum(case((LLMCallTrace.status == STATUS_FAILED, 1), else_=0)), 0
+            func.sum(case(((LLMCallTrace.status == STATUS_FAILED) & _is_provider_attempt(), 1), else_=0)), 0
         ).label("failed_call_count"),
         func.coalesce(
             func.sum(case((LLMCallTrace.status == STATUS_TIMEOUT, 1), else_=0)), 0
@@ -734,7 +739,11 @@ def list_calls(
     started: datetime | None = None,
     ended: datetime | None = None,
 ) -> tuple[list[dict[str, Any]], int]:
-    query = _calls_query(db).options(Load(LLMCallTrace).defer(LLMCallTrace.error_details))
+    query = (
+        _calls_query(db)
+        .filter(_is_provider_attempt())
+        .options(Load(LLMCallTrace).defer(LLMCallTrace.error_details))
+    )
 
     if user_id:
         query = query.filter(LLMCallTrace.user_id == user_id)
@@ -888,6 +897,7 @@ def hourly_call_activity(
         db.query(hour, success, func.count())
         .filter(
             subject_column == subject_id,
+            _is_provider_attempt(),
             LLMCallTrace.created_at >= day_start(from_date),
             LLMCallTrace.created_at <= datetime.combine(to_date, time.max, tzinfo=timezone.utc),
             LLMCallTrace.status.in_((STATUS_SUCCESS, STATUS_FAILED, STATUS_TIMEOUT)),

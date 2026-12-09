@@ -791,6 +791,42 @@ def _migration_0028_runtime_fallback(connection: Connection) -> None:
     ))
 
 
+def _migration_0029_provider_accounts(connection: Connection) -> None:
+    from backend.gateway.accounts.models import AccountSignIn, ProviderAccount
+
+    provider_columns = _sqlite_columns(connection, "providers")
+    if not provider_columns:
+        return
+    ProviderAccount.__table__.create(connection, checkfirst=True)
+    AccountSignIn.__table__.create(connection, checkfirst=True)
+    if "kind" not in provider_columns:
+        connection.exec_driver_sql(
+            "ALTER TABLE providers ADD COLUMN kind VARCHAR(20) NOT NULL DEFAULT 'api_key'"
+        )
+    columns = _sqlite_columns(connection, "credit_usage")
+    if not columns:
+        return
+    if "provider_account_id" not in columns:
+        connection.exec_driver_sql(
+            "ALTER TABLE credit_usage ADD COLUMN provider_account_id VARCHAR(36) "
+            "REFERENCES provider_accounts(id) ON DELETE SET NULL"
+        )
+    if "account_outcome" not in columns:
+        connection.exec_driver_sql("ALTER TABLE credit_usage ADD COLUMN account_outcome VARCHAR(20)")
+    connection.exec_driver_sql(
+        "CREATE INDEX IF NOT EXISTS ix_credit_usage_provider_account_created "
+        "ON credit_usage (provider_id, provider_account_id, created_at)"
+    )
+
+
+def _migration_0030_identity_provider_kinds(connection: Connection) -> None:
+    if "kind" in _sqlite_columns(connection, "providers"):
+        connection.exec_driver_sql(
+            "CREATE UNIQUE INDEX IF NOT EXISTS uq_providers_identity_kind ON providers (kind) "
+            "WHERE kind IN ('chatgpt_identity', 'google_identity')"
+        )
+
+
 MIGRATIONS: list[tuple[str, Callable[[Connection], None]]] = [
     ("0001_users_tracing_enabled", _migration_0001_users_tracing_enabled),
     ("0002_users_telemetry_enabled", _migration_0002_users_telemetry_enabled),
@@ -826,6 +862,8 @@ MIGRATIONS: list[tuple[str, Callable[[Connection], None]]] = [
     ("0026_block_disposable_emails", _migration_0026_block_disposable_emails),
     ("0027_trace_error_details", _migration_0027_trace_error_details),
     ("0028_runtime_fallback", _migration_0028_runtime_fallback),
+    ("0029_provider_accounts", _migration_0029_provider_accounts),
+    ("0030_identity_provider_kinds", _migration_0030_identity_provider_kinds),
 ]
 
 

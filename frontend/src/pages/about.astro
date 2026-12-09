@@ -25,25 +25,28 @@ const responsibilities = [
   <PublicHeader current="about" />
 
   <main class="bg-background text-foreground">
-    <section class="public-width grid items-center gap-10 py-12 lg:grid-cols-2 lg:gap-16 lg:py-20">
-      <div>
-        <h1 class="public-title font-semibold">About Gateway</h1>
-        <p class="mt-6 max-w-md text-lg leading-relaxed text-muted-foreground">
+    <section class="public-intro" aria-labelledby="about-title">
+      <div class="public-sky" aria-hidden="true"></div>
+      <div class="public-width">
+        <h1 id="about-title" class="public-title font-semibold">About Gateway</h1>
+        <p class="mt-4 max-w-lg text-lg leading-relaxed">
           Gateway sits between your application and its language model
           providers. Your application uses the same Gateway endpoint when you
           change providers.
         </p>
         <a
           href="/docs"
-          class={buttonVariants({ size: "lg", className: "mt-8" })}
+          class={buttonVariants({ size: "lg", className: "public-primary-capsule mt-6" })}
         >
           Read the docs
         </a>
       </div>
+    </section>
 
-      <figure class="rounded-xl border border-border bg-muted p-6 text-foreground sm:p-8">
+    <section aria-label="Request path" class="public-width py-8 sm:py-12">
+      <figure class="max-w-xl rounded-2xl border border-sky-500/25 bg-sky-500/5 p-6 sm:p-8">
         <figcaption class="font-semibold">Request path</figcaption>
-        <ol class="mt-5 grid gap-3 border-l border-primary/50 pl-4">
+        <ol class="mt-5 grid gap-3 border-l border-sky-500/60 pl-4">
           <li class="border-b border-border pb-3">Your application</li>
           <li class="border-b border-border pb-3">
             Gateway

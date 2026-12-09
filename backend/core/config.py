@@ -15,7 +15,8 @@ class ProviderSettings(BaseModel):
 
 
 class Settings(BaseSettings):
-    DATABASE_URL: str
+    APP_ENV: Literal["development", "production"]
+    DATABASE_URL: str | None = Field(default=None, repr=False)
     DATABASE_POOL_SIZE: int = Field(default=5, ge=1)
     DATABASE_MAX_OVERFLOW: int = Field(default=5, ge=0)
     DATABASE_POOL_TIMEOUT: int = Field(default=30, ge=1)
@@ -34,6 +35,34 @@ class Settings(BaseSettings):
     CREDITS_DEFAULT_OUTPUT_TOKENS: int = Field(default=2048, ge=1, le=1_000_000)
     CREDITS_RECONCILE_INTERVAL_SECONDS: int = Field(default=30, ge=1)
     CREDITS_REVIEW_AFTER_SECONDS: int = Field(default=900, ge=60)
+
+    IDENTITY_DASHBOARD_ORIGIN: str = ""
+    CHATGPT_IDENTITY_CLIENT_ID: str = ""
+    CHATGPT_IDENTITY_TOKEN_AUTH: Literal["none", "client_secret_basic", "client_secret_post"] = "none"
+    CHATGPT_IDENTITY_CLIENT_SECRET: str = Field(default="", repr=False)
+    CHATGPT_IDENTITY_REDIRECT_URI: str = ""
+    GOOGLE_IDENTITY_CLIENT_ID: str = ""
+    GOOGLE_IDENTITY_CLIENT_SECRET: str = Field(default="", repr=False)
+    GOOGLE_IDENTITY_REDIRECT_URI: str = ""
+
+    # Provider-account OAuth adapters.
+    CODEX_OAUTH_CLIENT_ID: str = "app_EMoamEEZ73f0CkXaXp7hrann"
+    CODEX_OAUTH_AUTHORIZE_URL: str = "https://auth.openai.com/oauth/authorize"
+    CODEX_OAUTH_TOKEN_URL: str = "https://auth.openai.com/oauth/token"
+    CODEX_OAUTH_REDIRECT_URI: str = "http://localhost:1455/auth/callback"
+    CODEX_RESPONSES_URL: str = "https://chatgpt.com/backend-api/codex/responses"
+    CODEX_MODELS_URL: str = "https://chatgpt.com/backend-api/codex/models"
+    CODEX_USAGE_URL: str = "https://chatgpt.com/backend-api/wham/usage"
+
+    ANTIGRAVITY_OAUTH_CLIENT_ID: str = ""
+    ANTIGRAVITY_OAUTH_CLIENT_SECRET: str = Field(default="", repr=False)
+    ANTIGRAVITY_OAUTH_AUTHORIZE_URL: str = "https://accounts.google.com/o/oauth2/v2/auth"
+    ANTIGRAVITY_OAUTH_TOKEN_URL: str = "https://oauth2.googleapis.com/token"
+    ANTIGRAVITY_OAUTH_REDIRECT_URI: str = "http://localhost:8080/callback"
+    ANTIGRAVITY_USERINFO_URL: str = "https://www.googleapis.com/oauth2/v1/userinfo"
+    ANTIGRAVITY_LOAD_CODE_ASSIST_URL: str = "https://cloudcode-pa.googleapis.com/v1internal:loadCodeAssist"
+    ANTIGRAVITY_ONBOARD_USER_URL: str = "https://cloudcode-pa.googleapis.com/v1internal:onboardUser"
+    ANTIGRAVITY_API_BASE_URL: str = "https://daily-cloudcode-pa.googleapis.com"
 
     # Provider management
     # Fernet key used to encrypt provider credentials at rest. If unset, a key
@@ -64,6 +93,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(
         env_file=".env",           # Looks for '.env' in the current working directory
         env_file_encoding="utf-8",
+        hide_input_in_errors=True,
         extra="ignore"             # Ignores extra variables in .env not defined here
     )
 

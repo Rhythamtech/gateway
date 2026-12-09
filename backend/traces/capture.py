@@ -143,6 +143,7 @@ class CallCapture:
         payload: dict[str, Any],
         *,
         stream: bool,
+        account_secrets: tuple[str, ...] = (),
     ) -> Any:
         """Resolves the runtime provider and opens the attempt capture.
 
@@ -161,9 +162,14 @@ class CallCapture:
 
         # Raises GatewayError for unknown/disabled provider configuration.
         provider = get_provider(candidate.provider_alias)
-        if provider.id != candidate.provider_id or provider.protocol != candidate.protocol:
+        if (
+            provider.id != candidate.provider_id or provider.protocol != candidate.protocol
+            or provider.kind != candidate.provider_kind
+        ):
             raise GatewayError(503, "model_unavailable", "Provider changed during admission")
 
+        if account_secrets:
+            self._secrets = tuple(sorted({*self._secrets, *account_secrets}, key=len, reverse=True))
         if self.records_traces:
             self._provider_operation = f"POST /v1{inference_endpoint(provider.protocol)}"
             secrets = {*self._secrets, provider.api_key, *provider.headers.values()}
@@ -221,6 +227,8 @@ class CallCapture:
         error: BaseException | None = None,
         gateway_status: int | None = None,
     ) -> None:
+        if message_id and any(secret in message_id for secret in self._secrets):
+            message_id = None
         try:
             finish_attempt_span(
                 self._span,

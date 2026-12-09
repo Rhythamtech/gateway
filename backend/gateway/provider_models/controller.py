@@ -59,6 +59,14 @@ def list_models(db: Session = Depends(get_db)) -> dict:
             }
         )
 
+    for model, provider in service.list_login_models(db):
+        data.append({
+            "id": model.model_id,
+            "object": "model",
+            "created": _epoch_seconds(model.created_at),
+            "owned_by": provider.aliases,
+        })
+
     return {"object": "list", "data": data}
 
 

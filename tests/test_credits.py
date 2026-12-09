@@ -273,6 +273,42 @@ def test_reconciliation_retries_recorded_usage_and_retains_unknown_holds(credits
     assert balances(credits_db)[0].reserved_credits == "20.000000"
 
 
+def test_reconciliation_respects_deadline_for_both_pending_states(credits_db):
+    from datetime import timedelta
+
+    from backend.core.errors import REQUEST_TIMEOUT_SECONDS
+
+    fund_request(credits_db)
+    old_reserved, active_reserved, old_dispatched, active_dispatched = (
+        reserve() for _ in range(4)
+    )
+    for hold in (old_dispatched, active_dispatched):
+        service.mark_dispatched(hold.usage_id)
+    now = utcnow()
+    with credits_db.writes.begin() as db:
+        for hold in (old_reserved, old_dispatched):
+            db.get(CreditUsage, hold.usage_id).updated_at = now - timedelta(
+                seconds=REQUEST_TIMEOUT_SECONDS + 30
+            )
+        for hold in (active_reserved, active_dispatched):
+            db.get(CreditUsage, hold.usage_id).updated_at = now - timedelta(seconds=90)
+
+    service.recover_pending_usage(60)
+    service.recover_pending_usage(60)
+    with credits_db.reads() as db:
+        for hold, status in (
+            (old_reserved, "released"),
+            (active_reserved, "reserved"),
+            (old_dispatched, "needs_review"),
+            (active_dispatched, "dispatched"),
+        ):
+            assert db.get(CreditUsage, hold.usage_id).status == status
+        entries = db.query(CreditEntry).filter_by(usage_id=old_reserved.usage_id).all()
+        assert len(entries) == 2
+        assert all(entry.amount == 0 for entry in entries)
+    assert all(balance.reserved_credits == "60.000000" for balance in balances(credits_db))
+
+
 def test_excessive_provider_usage_is_not_silently_undercharged(credits_db):
     fund_request(credits_db)
     hold = reserve()
@@ -615,6 +651,72 @@ def test_streaming_captures_raw_usage_before_conversion(
     assert balances(credits_db)[0].reserved_credits == "0.000000"
 
 
+@pytest.mark.parametrize(
+    "path,payload,terminal",
+    [
+        ("/v1/chat/completions", {}, "data: [DONE]"),
+        ("/v1/messages", {"max_tokens": 100}, "event: message_stop"),
+        ("/v1/responses", {"input": "Hello"}, "event: response.completed"),
+    ],
+)
+@pytest.mark.parametrize(
+    "ending", ["finish_usage", "usage_trailer", "early_usage", "split_usage", "malformed", "error"]
+)
+def test_openai_stream_eof_requires_verified_final_usage(
+    client, credits_db, monkeypatch, path, payload, terminal, ending
+):
+    from backend.traces.models import LLMCallTrace
+
+    fund_request(credits_db)
+    usage = {"prompt_tokens": 25, "completion_tokens": 10}
+    content = {"choices": [{"delta": {"content": "Hello"}}]}
+    finish = {"choices": [{"delta": {}, "finish_reason": "stop"}]}
+    if ending == "early_usage":
+        content["usage"] = usage
+    if ending == "split_usage":
+        content["usage"] = {"prompt_tokens": 25}
+        finish["usage"] = {"completion_tokens": 10}
+    if ending == "finish_usage":
+        finish["usage"] = usage
+    wire = "".join(f"data: {json.dumps(event)}\n\n" for event in (content, finish))
+    if ending in ("usage_trailer", "malformed", "error"):
+        wire += f"data: {json.dumps({'choices': [], 'usage': usage})}"
+    if ending == "malformed":
+        wire += '\n\ndata: {"usage":'
+    if ending == "error":
+        wire += '\n\nevent: error\ndata: {"error":{"message":"stream failed"}}\n\n'
+
+    upstream = httpx.Response(200, content=wire)
+    monkeypatch.setattr(
+        "backend.gateway.execution.call_provider", AsyncMock(return_value=upstream)
+    )
+    result = client.post(
+        path, headers={"x-api-key": "test-key"},
+        json={"model": "a/model-a", "stream": True, **payload},
+    )
+    assert result.status_code == 200
+    assert upstream.is_closed
+    verified = ending in ("finish_usage", "usage_trailer")
+    if verified:
+        assert result.text.count(terminal) == 1
+    elif path == "/v1/responses":
+        assert "event: response.failed" in result.text
+        assert terminal not in result.text
+    elif path == "/v1/chat/completions":
+        assert terminal not in result.text
+    with credits_db.reads() as db:
+        row = db.query(CreditUsage).one()
+        trace = db.query(LLMCallTrace).one()
+        assert row.status == ("settled" if verified else "needs_review")
+        assert trace.status == ("success" if verified else "failed")
+        assert row.charged == (3_500_000 if verified else 0)
+        assert db.query(CreditEntry).filter_by(usage_id=row.id).count() == (2 if verified else 0)
+        if verified:
+            assert (trace.input_tokens, trace.output_tokens) == (25, 10)
+    for balance in balances(credits_db):
+        assert (balance.reserved_credits == "0.000000") == verified
+
+
 def test_budget_exhaustion_uses_next_candidate(client, credits_db, monkeypatch):
     fund_request(credits_db)
     unavailable = RouteCandidate(
@@ -712,8 +814,22 @@ def test_disabled_model_and_group_are_removed_from_compatible_endpoints(
     assert_removed("/v1/responses", "a/model-a", input="Hello")
     assert_removed("/v1/messages", "a/model-a", max_tokens=20)
     send.assert_not_awaited()
+    from backend.traces import service as traces
+    from backend.traces.models import LLMUserUsageDaily
+
     with credits_db.reads() as db:
         assert db.query(CreditUsage).count() == 0
+        assert db.query(LLMUserUsageDaily).count() == 0
+        messages, total = traces.list_message_rows(db, 1, 20, user_id="user")
+        assert total == len(messages) == 6
+        assert traces.list_calls(db, 1, 20, user_id="user") == ([], 0)
+        for message in messages:
+            assert message["status"] == "failed"
+            assert message["call_count"] == message["failed_call_count"] == 0
+            call, = traces.list_call_rows_by_message(db, message["id"])
+            assert call["error_code"] == "model_not_found"
+            assert call["error_details"]["gateway_status"] == 404
+
 
     with credits_db.writes.begin() as db:
         db.get(ModelGroup, "group").is_enabled = True
@@ -733,6 +849,9 @@ def test_disabled_model_and_group_are_removed_from_compatible_endpoints(
         ("/v1/messages", 429),
         ("/v1/responses", 408),
         ("/v1/chat/completions", "connect"),
+        ("/v1/chat/completions", "connect_timeout"),
+        ("/v1/chat/completions", "pool_timeout"),
+        ("/v1/chat/completions", "write_error"),
         ("/v1/chat/completions", "timeout"),
         ("/v1/chat/completions", "tool_rejection"),
     ],
@@ -757,6 +876,12 @@ def test_runtime_fallback_retries_and_settles_winning_attempt(
             return httpx.Response(200, json=upstream_response(protocol))
         if first_result == "connect":
             raise httpx.ConnectError("unreachable")
+        if first_result == "connect_timeout":
+            raise httpx.ConnectTimeout("connection timed out")
+        if first_result == "pool_timeout":
+            raise httpx.PoolTimeout("no connection available")
+        if first_result == "write_error":
+            raise httpx.WriteError("possibly wrote request bytes")
         if first_result == "timeout":
             raise httpx.ReadTimeout("timed out")
         if first_result == "tool_rejection":
@@ -783,22 +908,56 @@ def test_runtime_fallback_retries_and_settles_winning_attempt(
     assert requests[1][0] == (
         "/v1/messages" if path == "/v1/messages" else "/v1/chat/completions"
     )
+    unsent = first_result in ("connect", "connect_timeout", "pool_timeout")
     with credits_db.reads() as db:
         usage = {row.provider_id: row for row in db.query(CreditUsage).all()}
-        assert usage["provider"].status == "needs_review"
+        assert usage["provider"].status == ("released" if unsent else "needs_review")
         assert usage["backup"].status == "settled"
         assert usage["provider"].charged == 0
         assert usage["backup"].charged > 0
         assert usage["provider"].request_id == usage["backup"].request_id
+        first_entries = db.query(CreditEntry).filter_by(usage_id=usage["provider"].id).all()
+        assert len(first_entries) == (2 if unsent else 0)
+        assert all(entry.amount == 0 for entry in first_entries)
+        assert db.query(CreditEntry).filter_by(usage_id=usage["backup"].id).count() == 2
+        expected_hold = 0 if unsent else usage["provider"].reserved
+        assert all(
+            balance.reserved_credits == format(Decimal(expected_hold) / 1_000_000, ".6f")
+            for balance in balances(credits_db)
+        )
         calls = db.query(LLMCallTrace).order_by(LLMCallTrace.created_at).all()
         if first_result == "tool_rejection":
             assert calls == []
         else:
             assert [call.provider_model_id for call in calls] == ["model", "backup-model"]
             assert [call.status for call in calls] == [
-                "timeout" if first_result == "timeout" else "failed", "success",
+                "timeout" if first_result in ("timeout", "pool_timeout") else "failed",
+                "success",
             ]
             assert all(call.message_trace_id == usage["backup"].request_id for call in calls)
+
+
+def test_deadline_after_marking_dispatch_releases_unsent_hold(client, credits_db, monkeypatch):
+    from backend.traces.capture import CallCapture
+
+    fund_request(credits_db)
+    send = AsyncMock()
+    monkeypatch.setattr("backend.gateway.execution.call_provider", send)
+    remaining = iter((60, 0))
+    monkeypatch.setattr(CallCapture, "remaining_seconds", lambda self: next(remaining))
+    result = client.post(
+        "/v1/chat/completions", headers={"x-api-key": "test-key"},
+        json={"model": "a/model-a", "max_tokens": 20},
+    )
+
+    assert result.status_code == 504
+    assert result.json()["error"]["code"] == "request_timeout"
+    send.assert_not_awaited()
+    with credits_db.reads() as db:
+        usage = db.query(CreditUsage).one()
+        assert usage.status == "released"
+        assert usage.charged == 0
+    assert all(balance.reserved_credits == "0.000000" for balance in balances(credits_db))
 
 
 @pytest.mark.parametrize(
@@ -1505,7 +1664,12 @@ def test_closing_stream_keeps_unfinished_usage_reserved(credits_db, monkeypatch)
         state=SimpleNamespace(api_key_owner_id="user", api_key_id="key")
     )
     capture = CallCapture(user_id="user", api_key_id="key", request_json=None)
-    content = f"data: {json.dumps({'id': 'disconnected', 'choices': [{'delta': {'content': 'Hello'}}]})}\n\n"
+    event = {
+        "id": "disconnected",
+        "choices": [{"delta": {"content": "Hello"}, "finish_reason": "stop"}],
+        "usage": {"prompt_tokens": 10, "completion_tokens": 5},
+    }
+    content = f"data: {json.dumps(event)}\n\n"
     response = httpx.Response(200, content=content)
     monkeypatch.setattr(
         "backend.gateway.execution.call_provider", AsyncMock(return_value=response)
@@ -1727,6 +1891,61 @@ def test_responses_stream_reports_upstream_failure(
     assert "private details" not in result.text
     with credits_db.reads() as db:
         assert db.query(CreditUsage).one().status == "needs_review"
+
+
+def test_stream_transport_error_after_final_usage_keeps_hold(client, credits_db, monkeypatch):
+    from backend.traces.models import LLMCallTrace
+
+    fund_request(credits_db)
+
+    class InterruptedStream(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            yield (
+                b'data: {"choices":[{"delta":{"content":"Hello"},"finish_reason":"stop"}],'
+                b'"usage":{"prompt_tokens":25,"completion_tokens":10}}\n\n'
+            )
+            raise httpx.ReadError("socket closed")
+
+    upstream = httpx.Response(200, stream=InterruptedStream())
+    monkeypatch.setattr(
+        "backend.gateway.execution.call_provider", AsyncMock(return_value=upstream)
+    )
+    result = client.post(
+        "/v1/responses", headers={"x-api-key": "test-key"},
+        json={"model": "a/model-a", "input": "Hello", "stream": True},
+    )
+    assert result.status_code == 200
+    assert "event: response.failed" in result.text
+    assert "event: response.completed" not in result.text
+    assert upstream.is_closed
+    with credits_db.reads() as db:
+        assert db.query(CreditUsage).one().status == "needs_review"
+        trace = db.query(LLMCallTrace).one()
+        assert (trace.status, trace.error_code) == ("failed", "stream_error")
+
+
+def test_connect_error_after_headers_does_not_release_hold(client, credits_db, monkeypatch):
+    fund_request(credits_db)
+
+    class BrokenBody(httpx.AsyncByteStream):
+        async def __aiter__(self):
+            yield b'{"usage":'
+            raise httpx.ConnectError("error after response headers")
+
+    upstream = httpx.AsyncClient(transport=httpx.MockTransport(
+        lambda request: httpx.Response(200, stream=BrokenBody())
+    ))
+    monkeypatch.setattr("backend.gateway.providers.service.get_client", lambda: upstream)
+    result = client.post(
+        "/v1/chat/completions", headers={"x-api-key": "test-key"},
+        json={"model": "a/model-a", "max_tokens": 20},
+    )
+    assert result.status_code == 502
+    assert result.json()["error"]["code"] == "dispatch_failed"
+    with credits_db.reads() as db:
+        row = db.query(CreditUsage).one()
+        assert row.status == "needs_review"
+        assert db.query(CreditEntry).filter_by(usage_id=row.id).count() == 0
 
 
 @pytest.mark.parametrize("stream", [False, True])

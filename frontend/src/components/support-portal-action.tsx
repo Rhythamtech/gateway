@@ -29,12 +29,12 @@ export function SupportPortalAction() {
 
   if (isAuth) {
     return (
-      <div className="rounded-lg border border-border bg-muted p-5">
+      <div className="rounded-2xl border border-sky-500/25 bg-sky-500/5 p-5">
         <h2 className="text-base font-semibold break-words">
           You are signed in{user?.email ? ` as ${user.email}` : ""}
         </h2>
         <div className="mt-4 flex flex-wrap items-center gap-2">
-          <Button asChild>
+          <Button asChild className="public-primary-capsule">
             <a href="/dashboard/support">Open support tickets</a>
           </Button>
         </div>
@@ -43,15 +43,15 @@ export function SupportPortalAction() {
   }
 
   return (
-    <div className="rounded-lg border border-border bg-muted p-5">
+    <div className="rounded-2xl border border-sky-500/25 bg-sky-500/5 p-5">
       <h2 className="text-base font-semibold break-words">
         Open a support ticket
       </h2>
       <div className="mt-4 flex flex-wrap items-center gap-2">
-        <Button asChild>
+        <Button asChild className="public-primary-capsule">
           <a href="/login?next=%2Fdashboard%2Fsupport">Sign in</a>
         </Button>
-        <Button variant="outline" asChild>
+        <Button variant="outline" asChild className="rounded-full">
           <a href="/signup">Create account</a>
         </Button>
       </div>

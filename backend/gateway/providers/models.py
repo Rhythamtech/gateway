@@ -7,8 +7,10 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     DateTime,
+    Index,
     String,
     Text,
+    text,
 )
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
@@ -30,6 +32,11 @@ def _utcnow() -> datetime:
 class Provider(Base):
     __tablename__ = "providers"
     __table_args__ = (
+        Index(
+            "uq_providers_identity_kind", "kind", unique=True,
+            sqlite_where=text("kind IN ('chatgpt_identity', 'google_identity')"),
+            postgresql_where=text("kind IN ('chatgpt_identity', 'google_identity')"),
+        ),
         CheckConstraint("length(trim(name)) > 0", name="ck_providers_name_not_empty"),
         CheckConstraint("length(trim(aliases)) > 0", name="ck_providers_alias_not_empty"),
         CheckConstraint("aliases NOT LIKE '%/%'", name="ck_providers_alias_no_slash"),
@@ -65,6 +72,7 @@ class Provider(Base):
         nullable=False,
         default=ProviderProtocol.OPENAI.value,
     )
+    kind: Mapped[str] = mapped_column(String(20), nullable=False, server_default="api_key")
 
     is_enabled: Mapped[bool] = mapped_column(
         Boolean,

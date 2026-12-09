@@ -17,6 +17,7 @@ from fastapi import Request
 from fastapi.responses import Response
 from starlette.middleware.base import BaseHTTPMiddleware
 
+from backend.gateway.accounts.identity import CALLBACK
 from backend.telemetry import service
 from backend.telemetry.service import finish_request_span, start_request_span
 
@@ -25,7 +26,7 @@ class TelemetryMiddleware(BaseHTTPMiddleware):
     """Decision gate for OTel request spans; never mutates the request."""
 
     async def dispatch(self, request: Request, call_next) -> Response:
-        if not service.spans_active():
+        if request.url.path.startswith(f"{CALLBACK}/") or not service.spans_active():
             return await call_next(request)
 
         # None for routes that never pass through API-key auth: operator

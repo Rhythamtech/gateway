@@ -9,6 +9,8 @@ import {
 import {
   ApiError,
   listProviders,
+  isIdentityProvider,
+  loginProviderNames,
   updateProvider,
   type Provider,
 } from "@/lib/auth"
@@ -233,7 +235,9 @@ export function ProvidersContent() {
                             variant="outline"
                             className="px-1.5 text-muted-foreground"
                           >
-                            {provider.protocol}
+                            {isIdentityProvider(provider.kind)
+                              ? loginProviderNames[provider.kind]
+                              : provider.protocol}
                           </Badge>
                         </TableCell>
                         <TableCell>
@@ -359,7 +363,9 @@ export function ProvidersContent() {
             setDrawerState(null)
             if (wasCreate) {
               window.location.assign(
-                `${detailHref(provider.id)}&setup=1&sync=1`
+                provider.kind === "api_key"
+                  ? `${detailHref(provider.id)}&setup=1&sync=1`
+                  : detailHref(provider.id)
               )
             } else {
               applySavedProvider(provider)

@@ -1,7 +1,7 @@
 import asyncio
 import json
 import time
-from collections.abc import AsyncIterator, Iterator
+from collections.abc import AsyncIterator
 from typing import Any
 
 import httpx
@@ -13,6 +13,8 @@ from starlette.concurrency import run_in_threadpool
 
 from backend.core.errors import GatewayError, request_timeout
 from backend.credits import service
+from backend.gateway.accounts import service as accounts
+from backend.gateway.accounts.adapter import AccountAdapter, AccountRejected, get_adapter
 from backend.gateway.chat.models import anthropic_to_openai, openai_to_anthropic
 from backend.gateway.providers.service import (
     RuntimeProvider,
@@ -138,6 +140,13 @@ def dispatch_review_reason(error: BaseException) -> str:
     return "Provider request failed before usage could be confirmed."
 
 
+class AccountDispatchRejection(GatewayError):
+    def __init__(self, error: AccountRejected):
+        status = 401 if error.reason == "authorization" else 429
+        super().__init__(status, "provider_account_unavailable", str(error), provider_status=status)
+        self.retry_other_account = error.retry_other_account
+
+
 class CreditExecution:
     def __init__(
         self,
@@ -146,7 +155,12 @@ class CreditExecution:
         reservation: service.CreditReservation,
         capture: CallCapture,
         payload: dict[str, Any],
+        *,
+        adapter: AccountAdapter | None = None,
+        account: accounts.AccountAccess | None = None,
     ):
+        self.adapter = adapter
+        self.account = account
         self.candidate = candidate
         self.provider = provider
         self.reservation = reservation
@@ -174,21 +188,27 @@ class CreditExecution:
             await run_in_threadpool(self.capture.failure, error)
             raise error
 
-        await run_in_threadpool(service.mark_dispatched, self.reservation.usage_id)
+        if self.account is None:
+            await run_in_threadpool(service.mark_dispatched, self.reservation.usage_id)
+        else:
+            ready = await run_in_threadpool(
+                service.mark_dispatched, self.reservation.usage_id,
+                account_generation=self.account.generation,
+            )
+            if not ready:
+                error = AccountDispatchRejection(
+                    AccountRejected("authorization", retry_other_account=True)
+                )
+                await run_in_threadpool(self.capture.failure, error)
+                raise error
         self.dispatch_started = time.monotonic()
         try:
             try:
                 remaining = self.capture.remaining_seconds()
                 if remaining <= 0:
-                    raise request_timeout()
+                    raise request_timeout(proven_unsent=True)
                 async with asyncio.timeout(remaining):
-                    self.response = await call_provider(
-                        self.provider,
-                        payload,
-                        bool(payload.get("stream")),
-                        capture_error=self.capture.records_traces,
-                        detect_tool_rejection=self.candidate.runtime_fallback,
-                    )
+                    self.response = await self._call(payload)
             except TimeoutError:
                 raise request_timeout() from None
             if self.capture._span is not None:
@@ -196,16 +216,61 @@ class CreditExecution:
             request_id = self.response.headers.get(
                 "x-request-id"
             ) or self.response.headers.get("request-id")
-            if request_id:
+            if self._safe_reference(request_id):
                 self.provider_request_id = request_id
                 await run_in_threadpool(service.record_provider_reference, self.reservation.usage_id, request_id)
             return self.response
+        except AccountRejected as rejection:
+            error = AccountDispatchRejection(rejection)
+            await run_in_threadpool(service.release_rejected_account_dispatch, self.reservation.usage_id)
+            await run_in_threadpool(accounts.note_rejection, self.account, rejection)
+            await run_in_threadpool(self.capture.failure, error)
+            raise error from None
         except BaseException as exc:
-            await run_in_threadpool(
-                service.mark_for_review, self.reservation.usage_id, dispatch_review_reason(exc)
-            )
+            reason = dispatch_review_reason(exc)
+            if isinstance(exc, GatewayError) and exc.proven_unsent:
+                await run_in_threadpool(
+                    service.release_unsent_dispatch, self.reservation.usage_id, reason
+                )
+            else:
+                await run_in_threadpool(
+                    service.mark_for_review, self.reservation.usage_id, reason
+                )
             await run_in_threadpool(self.capture.failure, exc)
             raise
+
+    async def _call(self, payload: dict[str, Any]) -> httpx.Response:
+        if self.adapter is None:
+            return await call_provider(
+                self.provider, payload, bool(payload.get("stream")),
+                capture_error=self.capture.records_traces,
+                detect_tool_rejection=self.candidate.runtime_fallback,
+            )
+        try:
+            response = await self.adapter.infer(
+                self.account.credential, payload, bool(payload.get("stream"))
+            )
+        except AccountRejected:
+            raise
+        except GatewayError:
+            raise
+        except Exception:
+            raise GatewayError(502, "upstream_error", "Provider request failed") from None
+        if response.is_error or response.is_redirect:
+            await response.aclose()
+            raise GatewayError(
+                502, "upstream_error", "Provider returned an error", provider_status=response.status_code
+            )
+        return response
+
+    def _safe_reference(self, value: str | None) -> bool:
+        return bool(value) and (
+            self.account is None or not any(secret in value for secret in self.account.credential.secrets())
+        )
+
+    async def _mark_served(self) -> None:
+        if self.account is not None:
+            await run_in_threadpool(service.record_account_outcome, self.reservation.usage_id, "served")
 
     def finalize_usage(self) -> None:
         tokens = provider_token_usage(self.raw_usage, self.provider.protocol)
@@ -239,8 +304,9 @@ class CreditExecution:
             self.raw_usage = (
                 data.get("usage") if isinstance(data.get("usage"), dict) else {}
             )
-            if data.get("id"):
+            if data.get("id") and self._safe_reference(str(data["id"])):
                 self.provider_request_id = str(data["id"])
+            await self._mark_served()
             await run_in_threadpool(self.finalize_usage)
             await run_in_threadpool(self.capture.success, data, protocol=self.provider.protocol)
             return data
@@ -253,12 +319,20 @@ class CreditExecution:
             await self.response.aclose()
 
     def _error_response_body(self) -> str | None:
-        if self.capture.records_traces:
+        if self.account is None and self.capture.records_traces:
             return provider_error_body(self.response, self.response.content)
         return None
 
     async def observe_events(self) -> AsyncIterator[dict[str, Any]]:
-        events = read_sse_data(self.response)
+        malformed_data = False
+        finish_seen = False
+        eof_usage: dict[str, Any] | None = None
+
+        def mark_malformed_data() -> None:
+            nonlocal malformed_data
+            malformed_data = True
+
+        events = read_sse_data(self.response, on_malformed_data=mark_malformed_data)
         try:
             while True:
                 try:
@@ -284,6 +358,11 @@ class CreditExecution:
                 previous_id = self.provider_request_id
                 if event.get("error") or "error" in (event.get("type"), event.get("event")):
                     self.stream_failed = True
+                    if self.account is not None:
+                        event = {
+                            "type": "error",
+                            "error": {"type": "upstream_error", "message": "Provider stream failed"},
+                        }
                 if self.provider.protocol == "anthropic":
                     event_type = event.get("type") or event.get("event")
                     message = event.get("message") or {}
@@ -292,7 +371,7 @@ class CreditExecution:
                         if event_type == "message_start"
                         else event.get("usage")
                     )
-                    if message.get("id"):
+                    if message.get("id") and self._safe_reference(str(message["id"])):
                         self.provider_request_id = str(message["id"])
                     if event_type == "message_delta" and isinstance(
                         event.get("usage"), dict
@@ -301,9 +380,21 @@ class CreditExecution:
                     terminal = event_type == "message_stop"
                 else:
                     raw_usage = event.get("usage")
+                    choices = event.get("choices")
+                    if isinstance(choices, list) and choices and isinstance(choices[0], dict):
+                        finish_reason = choices[0].get("finish_reason")
+                        finish_seen |= isinstance(finish_reason, str) and bool(finish_reason)
+                    if finish_seen and raw_usage is not None:
+                        # A clean EOF needs a complete usage object at or after finish.
+                        eof_usage = (
+                            raw_usage
+                            if isinstance(raw_usage, dict)
+                            and provider_token_usage(raw_usage, "openai") is not None
+                            else None
+                        )
                     if isinstance(raw_usage, dict):
                         self.final_usage_received = True
-                    if event.get("id"):
+                    if event.get("id") and self._safe_reference(str(event["id"])):
                         self.provider_request_id = str(event["id"])
                     terminal = bool(event.get("done"))
                 if self.provider_request_id and self.provider_request_id != previous_id:
@@ -313,6 +404,8 @@ class CreditExecution:
                     self.raw_usage.update(raw_usage)
                 if terminal:
                     self.complete = True
+                    if not self.stream_failed:
+                        await self._mark_served()
                     if self.final_usage_received and not self.stream_failed:
                         await run_in_threadpool(self.finalize_usage)
                     else:
@@ -320,7 +413,13 @@ class CreditExecution:
                                                 "Stream did not provide trustworthy final usage")
                 yield event
                 if terminal:
-                    break
+                    return
+            if eof_usage is not None and not malformed_data and not self.stream_failed:
+                self.raw_usage = eof_usage
+                self.complete = True
+                await self._mark_served()
+                await run_in_threadpool(self.finalize_usage)
+                yield {"done": True}
         finally:
             await events.aclose()
             await self.close_stream()
@@ -407,90 +506,52 @@ def estimate_input_tokens(payload: dict[str, Any], candidate: RouteCandidate) ->
     return 16 + len(serialized.encode("utf-8", "surrogatepass"))
 
 
-def _admit_attempts(
+def _admit_attempt(
     request: Request,
     payload: dict[str, Any],
     capture: CallCapture,
-    *,
-    input_protocol: str = "openai",
-) -> Iterator[CreditExecution]:
-    output_tokens = validate_credit_request(payload)
-    request_id = capture.request_id
-    errors: list[GatewayError] = []
-    admitted = False
-    routing_started = time.monotonic()
-    candidates = plan(payload["model"])
-    routing_ms = (time.monotonic() - routing_started) * 1000
-    for candidate in candidates:
-        provider_payload = payload
-        if input_protocol != candidate.protocol:
-            convert = (
-                openai_to_anthropic if candidate.protocol == "anthropic" else anthropic_to_openai
-            )
-            provider_payload = convert(payload)
-        estimated_input_tokens = estimate_input_tokens(provider_payload, candidate)
-        try:
-            reservation_started = time.monotonic()
-            reservation = service.reserve_request_credits(
-                candidate,
-                request.state.api_key_owner_id,
-                request.state.api_key_id,
-                request_id,
-                output_tokens,
-                estimated_input_tokens,
-            )
-            reservation_ms = (time.monotonic() - reservation_started) * 1000
-        except GatewayError as exc:
-            if exc.code in (
-                "provider_credits_exhausted",
-                "model_rate_missing",
-                "model_unavailable",
-                "output_limit_exceeded",
-                "insufficient_credits",
-            ):
-                errors.append(exc)
-                continue
-            raise
-        try:
-            bounded_payload = dict(provider_payload)
-            output_key = (
-                "max_completion_tokens"
-                if candidate.protocol == "openai" and "max_completion_tokens" in payload
-                else "max_tokens"
-            )
-            for key in ("max_tokens", "max_completion_tokens", "max_output_tokens"):
-                bounded_payload.pop(key, None)
-            bounded_payload[output_key] = reservation.output_tokens
-            bounded_payload["model"] = candidate.upstream_model
-            provider = capture.begin_attempt(
-                candidate, bounded_payload, stream=bool(payload.get("stream"))
-            )
-            if capture._span is not None:
-                capture._span.set_attribute("gateway.routing_ms", routing_ms)
-                capture._span.set_attribute("gateway.reservation_ms", reservation_ms)
-        except BaseException as error:
-            service.release_undispatched_request(reservation.usage_id)
-            if (
-                candidate.runtime_fallback
-                and isinstance(error, GatewayError)
-                and error.code in (
-                    "model_unavailable", "invalid_request_error", "configuration_error",
-                )
-            ):
-                errors.append(error)
-                continue
-            raise
-        admitted = True
-        yield CreditExecution(candidate, provider, reservation, capture, bounded_payload)
-    if admitted:
-        return
-    if errors:
-        user_error = next(
-            (error for error in errors if error.code == "insufficient_credits"), None
+    candidate: RouteCandidate,
+    output_tokens: int | None,
+    routing_ms: float,
+    input_protocol: str,
+    adapter: AccountAdapter | None,
+    account: accounts.AccountAccess | None,
+) -> CreditExecution:
+    provider_payload = payload
+    if input_protocol != candidate.protocol:
+        convert = openai_to_anthropic if candidate.protocol == "anthropic" else anthropic_to_openai
+        provider_payload = convert(payload)
+
+    estimated_input_tokens = estimate_input_tokens(provider_payload, candidate)
+    reservation_started = time.monotonic()
+    reservation = service.reserve_request_credits(
+        candidate, request.state.api_key_owner_id, request.state.api_key_id, capture.request_id,
+        output_tokens, estimated_input_tokens, provider_account_id=account.id if account else None,
+    )
+    reservation_ms = (time.monotonic() - reservation_started) * 1000
+    try:
+        bounded_payload = dict(provider_payload)
+        output_key = (
+            "max_completion_tokens"
+            if candidate.protocol == "openai" and "max_completion_tokens" in payload
+            else "max_tokens"
         )
-        raise user_error or errors[-1]
-    raise GatewayError(
-        503, "no_available_member", "No eligible provider can serve this request"
+        for key in ("max_tokens", "max_completion_tokens", "max_output_tokens"):
+            bounded_payload.pop(key, None)
+        bounded_payload[output_key] = reservation.output_tokens
+        bounded_payload["model"] = candidate.upstream_model
+        provider = capture.begin_attempt(
+            candidate, bounded_payload, stream=bool(payload.get("stream")),
+            account_secrets=account.credential.secrets() if account else (),
+        )
+        if capture._span is not None:
+            capture._span.set_attribute("gateway.routing_ms", routing_ms)
+            capture._span.set_attribute("gateway.reservation_ms", reservation_ms)
+    except BaseException:
+        service.release_undispatched_request(reservation.usage_id)
+        raise
+    return CreditExecution(
+        candidate, provider, reservation, capture, bounded_payload, adapter=adapter, account=account,
     )
 
 
@@ -514,27 +575,83 @@ async def dispatch_request(
 ) -> tuple[CreditExecution, httpx.Response]:
     """Open one upstream response, trying eligible fallback members as needed."""
 
-    attempts = _admit_attempts(request, payload, capture, input_protocol=input_protocol)
     last_error: GatewayError | None = None
-    while True:
-        if last_error is not None and capture.remaining_seconds() <= 0:
-            raise request_timeout()
-        try:
-            execution = await run_in_threadpool(next, attempts, None)
-        except GatewayError as error:
-            if last_error is None:
-                await run_in_threadpool(capture.failure, error)
-            raise
-        if execution is None:
-            # Admission raises its own error when no attempt can be made.
-            assert last_error is not None
-            raise last_error
+    admission_errors: list[GatewayError] = []
+    try:
+        output_tokens = validate_credit_request(payload)
+        started = time.monotonic()
+        candidates = await run_in_threadpool(plan, payload["model"])
+        routing_ms = (time.monotonic() - started) * 1000
+        for candidate in candidates:
+            adapter = get_adapter(candidate.provider_kind)
+            is_login = candidate.provider_kind != "api_key"
+            account_ids = [None]
+            if is_login:
+                account_ids = (
+                    await run_in_threadpool(
+                        accounts.eligible_accounts, candidate.provider_id, candidate.upstream_model
+                    ) if adapter else []
+                )
+            attempted = False
+            for account_id in account_ids:
+                if capture.remaining_seconds() <= 0:
+                    raise request_timeout()
+                account = None
+                if account_id is not None:
+                    try:
+                        async with asyncio.timeout(capture.remaining_seconds()):
+                            account = await accounts.access_account(adapter, candidate.provider_id, account_id)
+                    except TimeoutError:
+                        raise request_timeout() from None
+                    if account is None:
+                        continue
+                attempted = True
+                try:
+                    execution = await run_in_threadpool(
+                        _admit_attempt, request, payload, capture, candidate, output_tokens,
+                        routing_ms, input_protocol, adapter, account,
+                    )
+                except GatewayError as error:
+                    if error.code in (
+                        "provider_credits_exhausted", "model_rate_missing", "model_unavailable",
+                        "output_limit_exceeded", "insufficient_credits",
+                    ) or (candidate.runtime_fallback and error.code in (
+                        "invalid_request_error", "configuration_error",
+                    )):
+                        admission_errors.append(error)
+                        break
+                    raise
 
-        try:
-            response = await execution.send(execution.payload)
-        except GatewayError as error:
-            if not execution.candidate.runtime_fallback or not _can_fallback(error):
-                raise
-            last_error = error
-        else:
-            return execution, response
+                try:
+                    response = await execution.send(execution.payload)
+                except AccountDispatchRejection as error:
+                    last_error = error
+                    if error.retry_other_account:
+                        continue
+                    if candidate.runtime_fallback:
+                        break
+                    raise
+                except GatewayError as error:
+                    last_error = error
+                    if candidate.runtime_fallback and _can_fallback(error):
+                        break
+                    raise
+                else:
+                    return execution, response
+
+            if is_login and not attempted:
+                error = GatewayError(503, "provider_account_unavailable", "No eligible provider account")
+                if not candidate.runtime_fallback:
+                    raise error
+                admission_errors.append(error)
+
+        if last_error is not None:
+            raise last_error
+        if admission_errors:
+            user_error = next((error for error in admission_errors if error.code == "insufficient_credits"), None)
+            raise user_error or admission_errors[-1]
+        raise GatewayError(503, "no_available_member", "No eligible provider can serve this request")
+    except GatewayError as error:
+        if last_error is None:
+            await run_in_threadpool(capture.failure, error)
+        raise

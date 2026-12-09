@@ -6,6 +6,7 @@ services:
       target: api
     env_file: .env
     environment:
+      APP_ENV: production
       DATABASE_URL: ${DATABASE_URL:?Set DATABASE_URL to a PostgreSQL connection URL}
       JWT_SECRET_KEY: ${JWT_SECRET_KEY:?Set JWT_SECRET_KEY in .env}
       PROVIDER_ENCRYPTION_KEY: ${PROVIDER_ENCRYPTION_KEY:?Set PROVIDER_ENCRYPTION_KEY in .env}

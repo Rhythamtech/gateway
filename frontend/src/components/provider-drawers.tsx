@@ -6,9 +6,14 @@ import {
   createProvider,
   deleteProvider,
   disableProvider,
+  listProviderLoginCapabilities,
+  loginProviderNames,
+  isIdentityProvider,
   updateProvider,
   type Provider,
   type ProviderInput,
+  type ProviderKind,
+  type LoginProviderKind,
   type ProviderProtocol,
   type ProviderUpdate,
 } from "@/lib/auth"
@@ -61,6 +66,41 @@ export function ProviderFormDrawer({
   const isMobile = useIsMobile()
   const isEdit = provider !== null
 
+  const [kind, setKind] = React.useState<ProviderKind>(
+    () => provider?.kind ?? "api_key"
+  )
+  const [available, setAvailable] = React.useState<LoginProviderKind[] | null>(
+    null
+  )
+  const [capabilitiesFailed, setCapabilitiesFailed] = React.useState(false)
+  const usesApiKey = kind === "api_key"
+  const unconfiguredSignIns =
+    available === null
+      ? []
+      : (Object.keys(loginProviderNames) as LoginProviderKind[])
+          .filter((id) => !available.includes(id))
+          .map((id) => loginProviderNames[id])
+
+  React.useEffect(() => {
+    if (!open || isEdit) return
+    const controller = new AbortController()
+    void listProviderLoginCapabilities(controller.signal)
+      .then((items) => {
+        if (!controller.signal.aborted) {
+          setCapabilitiesFailed(false)
+          setAvailable([
+            ...new Set(
+              items.filter((item) => item.available).map((item) => item.kind)
+            ),
+          ])
+        }
+      })
+      .catch(() => {
+        if (!controller.signal.aborted) setCapabilitiesFailed(true)
+      })
+    return () => controller.abort()
+  }, [open, isEdit])
+
   const [name, setName] = React.useState(() => provider?.name ?? "")
   const [alias, setAlias] = React.useState(() => provider?.aliases ?? "")
   const [baseUrl, setBaseUrl] = React.useState(() => provider?.base_url ?? "")
@@ -112,18 +152,18 @@ export function ProviderFormDrawer({
       setError("Enter an alias.")
       return
     }
-    if (!nextBaseUrl) {
+    if (usesApiKey && !nextBaseUrl) {
       setError("Enter a base URL.")
       return
     }
-    if (!isEdit && initialCredits.trim() !== "") {
+    if (!isEdit && !isIdentityProvider(kind) && initialCredits.trim() !== "") {
       const validatedCredits = validateCreditAmount(initialCredits)
       if (!validatedCredits.valid) {
         setError(validatedCredits.error)
         return
       }
     }
-    if (!isEdit && !nextApiKey) {
+    if (usesApiKey && !isEdit && !nextApiKey) {
       setError("Enter an API key.")
       return
     }
@@ -145,12 +185,14 @@ export function ProviderFormDrawer({
         const changes: ProviderUpdate = {}
         if (nextName !== provider.name) changes.name = nextName
         if (nextAlias !== provider.aliases) changes.aliases = nextAlias
-        if (nextBaseUrl !== provider.base_url) changes.base_url = nextBaseUrl
-        if (protocol !== provider.protocol) changes.protocol = protocol
-        if (clearApiKey) changes.api_key = ""
-        else if (nextApiKey) changes.api_key = nextApiKey
-        if (clearHeader) changes.custom_header = null
-        else if (filledHeaders.length > 0) {
+        if (usesApiKey && nextBaseUrl !== provider.base_url)
+          changes.base_url = nextBaseUrl
+        if (usesApiKey && protocol !== provider.protocol)
+          changes.protocol = protocol
+        if (usesApiKey && clearApiKey) changes.api_key = ""
+        else if (usesApiKey && nextApiKey) changes.api_key = nextApiKey
+        if (usesApiKey && clearHeader) changes.custom_header = null
+        else if (usesApiKey && filledHeaders.length > 0) {
           changes.custom_header = Object.fromEntries(
             filledHeaders.map((row) => [row.name, row.value])
           )
@@ -169,19 +211,20 @@ export function ProviderFormDrawer({
       const input: ProviderInput = {
         name: nextName,
         aliases: nextAlias,
-        base_url: nextBaseUrl,
-        protocol,
-        api_key: nextApiKey,
+        kind,
+        ...(usesApiKey
+          ? { base_url: nextBaseUrl, protocol, api_key: nextApiKey }
+          : {}),
       }
 
-      if (initialCredits.trim() !== "") {
+      if (!isIdentityProvider(kind) && initialCredits.trim() !== "") {
         const validatedCredits = validateCreditAmount(initialCredits)
         if (validatedCredits.valid) {
           input.initial_credits = validatedCredits.normalized
         }
       }
 
-      if (filledHeaders.length > 0) {
+      if (usesApiKey && filledHeaders.length > 0) {
         input.custom_header = Object.fromEntries(
           filledHeaders.map((row) => [row.name, row.value])
         )
@@ -256,32 +299,77 @@ export function ProviderFormDrawer({
               </p>
             ) : null}
           </div>
-          <div className="flex flex-col gap-3">
-            <Label htmlFor="provider-protocol">Protocol</Label>
-            <Select
-              value={protocol}
-              onValueChange={(value) => setProtocol(value as ProviderProtocol)}
-            >
-              <SelectTrigger id="provider-protocol" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="openai">OpenAI</SelectItem>
-                <SelectItem value="anthropic">Anthropic</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          <div className="flex flex-col gap-3">
-            <Label htmlFor="provider-base-url">Base URL</Label>
-            <Input
-              id="provider-base-url"
-              value={baseUrl}
-              onChange={(event) => setBaseUrl(event.target.value)}
-              placeholder="https://api.example.com"
-              required
-            />
-          </div>
           {!isEdit ? (
+            <div className="flex flex-col gap-3">
+              <Label htmlFor="provider-kind">Provider type</Label>
+              <Select
+                value={kind}
+                onValueChange={(value) => setKind(value as ProviderKind)}
+              >
+                <SelectTrigger id="provider-kind" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="api_key">API key</SelectItem>
+                  {available?.map((id) => (
+                    <SelectItem key={id} value={id}>
+                      {loginProviderNames[id]}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {capabilitiesFailed ? (
+                <p role="status" className="text-xs text-muted-foreground">
+                  Could not check sign-in availability. Reopen this form to
+                  retry.
+                </p>
+              ) : unconfiguredSignIns.length > 0 ? (
+                <p className="text-xs text-muted-foreground">
+                  {unconfiguredSignIns.join(" and ")}{" "}
+                  {unconfiguredSignIns.length === 1 ? "requires" : "require"} a
+                  registered OAuth client and callback URL on the gateway
+                  server.
+                </p>
+              ) : null}
+              {!usesApiKey && !isIdentityProvider(kind) ? (
+                <p className="text-xs text-muted-foreground">
+                  Create this provider first, then connect its {kind === "codex_login" ? "OpenAI Codex" : "Google Antigravity"} account from the provider details page.
+                </p>
+              ) : null}
+            </div>
+          ) : null}
+          {usesApiKey ? (
+            <>
+              <div className="flex flex-col gap-3">
+                <Label htmlFor="provider-protocol">Protocol</Label>
+                <Select
+                  value={protocol}
+                  onValueChange={(value) =>
+                    setProtocol(value as ProviderProtocol)
+                  }
+                >
+                  <SelectTrigger id="provider-protocol" className="w-full">
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="openai">OpenAI</SelectItem>
+                    <SelectItem value="anthropic">Anthropic</SelectItem>
+                  </SelectContent>
+                </Select>
+              </div>
+              <div className="flex flex-col gap-3">
+                <Label htmlFor="provider-base-url">Base URL</Label>
+                <Input
+                  id="provider-base-url"
+                  value={baseUrl}
+                  onChange={(event) => setBaseUrl(event.target.value)}
+                  placeholder="https://api.example.com"
+                  required
+                />
+              </div>
+            </>
+          ) : null}
+          {!isEdit && !isIdentityProvider(kind) ? (
             <div className="flex flex-col gap-3">
               <Label htmlFor="provider-initial-credits">Initial credits</Label>
               <Input
@@ -298,99 +386,113 @@ export function ProviderFormDrawer({
               </p>
             </div>
           ) : null}
-          <Separator />
-          <div className="flex flex-col gap-3">
-            <Label htmlFor="provider-api-key">
-              {isEdit && provider.has_api_key ? "Replace API key" : "API key"}
-            </Label>
-            <Input
-              id="provider-api-key"
-              type="password"
-              autoComplete="new-password"
-              value={apiKeyValue}
-              onChange={(event) => setApiKeyValue(event.target.value)}
-              placeholder={
-                isEdit && provider.has_api_key
-                  ? "Leave blank to keep the stored key"
-                  : undefined
-              }
-              required={!isEdit}
-            />
-            {isEdit && provider.has_api_key ? (
-              <label className="flex items-center gap-2 text-xs text-muted-foreground">
-                <Checkbox
-                  checked={clearApiKey}
-                  onCheckedChange={(value) => setClearApiKey(value === true)}
+          {usesApiKey ? (
+            <>
+              <Separator />
+              <div className="flex flex-col gap-3">
+                <Label htmlFor="provider-api-key">
+                  {isEdit && provider.has_api_key
+                    ? "Replace API key"
+                    : "API key"}
+                </Label>
+                <Input
+                  id="provider-api-key"
+                  type="password"
+                  autoComplete="new-password"
+                  value={apiKeyValue}
+                  onChange={(event) => setApiKeyValue(event.target.value)}
+                  placeholder={
+                    isEdit && provider.has_api_key
+                      ? "Leave blank to keep the stored key"
+                      : undefined
+                  }
+                  required={!isEdit}
                 />
-                Clear stored API key
-              </label>
-            ) : null}
-          </div>
-          <div className="flex flex-col gap-3">
-            <div className="flex items-center justify-between">
-              <Label htmlFor="provider-headers">Custom headers</Label>
-              <Button
-                type="button"
-                variant="outline"
-                size="sm"
-                onClick={addHeaderRow}
-              >
-                <IconPlus />
-                Add header
-              </Button>
-            </div>
-            {headerRows.length === 0 ? (
-              <p className="text-xs text-muted-foreground">
-                Optional. Sent with every request to this provider
-                {isEdit ? "; adding headers replaces any stored headers." : "."}
-              </p>
-            ) : (
-              <div className="flex flex-col gap-2">
-                {headerRows.map((row, index) => (
-                  <div
-                    className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-2"
-                    key={index}
-                  >
-                    <Input
-                      aria-label={`Header ${index + 1} name`}
-                      value={row.name}
-                      onChange={(event) =>
-                        setHeaderRow(index, { name: event.target.value })
+                {isEdit && provider.has_api_key ? (
+                  <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <Checkbox
+                      checked={clearApiKey}
+                      onCheckedChange={(value) =>
+                        setClearApiKey(value === true)
                       }
-                      placeholder="Name"
                     />
-                    <Input
-                      aria-label={`Header ${index + 1} value`}
-                      value={row.value}
-                      onChange={(event) =>
-                        setHeaderRow(index, { value: event.target.value })
-                      }
-                      placeholder="Value"
-                    />
-                    <Button
-                      type="button"
-                      variant="ghost"
-                      size="icon-sm"
-                      className="text-muted-foreground"
-                      onClick={() => removeHeaderRow(index)}
-                    >
-                      <IconX />
-                      <span className="sr-only">Remove header {index + 1}</span>
-                    </Button>
-                  </div>
-                ))}
+                    Clear stored API key
+                  </label>
+                ) : null}
               </div>
-            )}
-            {isEdit && provider.has_custom_header ? (
-              <label className="flex items-center gap-2 text-xs text-muted-foreground">
-                <Checkbox
-                  checked={clearHeader}
-                  onCheckedChange={(value) => setClearHeader(value === true)}
-                />
-                Clear stored custom headers
-              </label>
-            ) : null}
-          </div>
+              <div className="flex flex-col gap-3">
+                <div className="flex items-center justify-between">
+                  <Label htmlFor="provider-headers">Custom headers</Label>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    onClick={addHeaderRow}
+                  >
+                    <IconPlus />
+                    Add header
+                  </Button>
+                </div>
+                {headerRows.length === 0 ? (
+                  <p className="text-xs text-muted-foreground">
+                    Optional. Sent with every request to this provider
+                    {isEdit
+                      ? "; adding headers replaces any stored headers."
+                      : "."}
+                  </p>
+                ) : (
+                  <div className="flex flex-col gap-2">
+                    {headerRows.map((row, index) => (
+                      <div
+                        className="grid grid-cols-[minmax(0,1fr)_minmax(0,1fr)_auto] items-center gap-2"
+                        key={index}
+                      >
+                        <Input
+                          aria-label={`Header ${index + 1} name`}
+                          value={row.name}
+                          onChange={(event) =>
+                            setHeaderRow(index, { name: event.target.value })
+                          }
+                          placeholder="Name"
+                        />
+                        <Input
+                          aria-label={`Header ${index + 1} value`}
+                          value={row.value}
+                          onChange={(event) =>
+                            setHeaderRow(index, { value: event.target.value })
+                          }
+                          placeholder="Value"
+                        />
+                        <Button
+                          type="button"
+                          variant="ghost"
+                          size="icon-sm"
+                          className="text-muted-foreground"
+                          onClick={() => removeHeaderRow(index)}
+                        >
+                          <IconX />
+                          <span className="sr-only">
+                            Remove header {index + 1}
+                          </span>
+                        </Button>
+                      </div>
+                    ))}
+                  </div>
+                )}
+                {isEdit && provider.has_custom_header ? (
+                  <label className="flex items-center gap-2 text-xs text-muted-foreground">
+                    <Checkbox
+                      checked={clearHeader}
+                      onCheckedChange={(value) =>
+                        setClearHeader(value === true)
+                      }
+                    />
+                    Clear stored custom headers
+                  </label>
+                ) : null}
+              </div>
+            </>
+          ) : null}
           {error ? (
             <p className="text-sm text-destructive" role="alert">
               {error}

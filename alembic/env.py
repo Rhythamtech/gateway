@@ -4,6 +4,12 @@ from alembic import context
 import backend.main  # noqa: F401
 from backend.core.database import Base, engine
 
+if engine.dialect.name != "postgresql":
+    raise RuntimeError(
+        "Alembic deployments require APP_ENV=production. "
+        "SQLite migrations run when the development API starts."
+    )
+
 target_metadata = Base.metadata
 
 

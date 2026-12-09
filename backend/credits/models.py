@@ -84,6 +84,7 @@ class CreditUsage(Base):
         CheckConstraint("output_tokens IS NULL OR output_tokens >= 0"),
         Index("ix_credit_usage_status_updated", "status", "updated_at"),
         Index("ix_credit_usage_user_created", "user_id", "created_at"),
+        Index("ix_credit_usage_provider_account_created", "provider_id", "provider_account_id", "created_at"),
     )
 
     id: Mapped[str] = mapped_column(String(36), primary_key=True, default=new_id)
@@ -96,6 +97,10 @@ class CreditUsage(Base):
         ForeignKey(ProviderModel.id, ondelete="RESTRICT")
     )
     api_key_id: Mapped[str] = mapped_column(String(36))
+    provider_account_id: Mapped[str | None] = mapped_column(
+        ForeignKey("provider_accounts.id", ondelete="SET NULL")
+    )
+    account_outcome: Mapped[str | None] = mapped_column(String(20))
     rate_id: Mapped[str] = mapped_column(
         ForeignKey("credit_model_rates.id", ondelete="RESTRICT")
     )

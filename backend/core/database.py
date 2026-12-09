@@ -4,7 +4,7 @@ from sqlalchemy import create_engine, event
 from sqlalchemy.engine import Engine, make_url
 from sqlalchemy.orm import DeclarativeBase, sessionmaker
 
-from backend.core.config import settings
+from backend.core.config import Settings, settings
 PROJECT_ROOT = Path(__file__).resolve().parents[2]
 
 
@@ -24,11 +24,27 @@ def resolve_database_url(url: str) -> str:
     return parsed.set(database=str(db_path)).render_as_string(hide_password=False)
 
 
-_database_url = resolve_database_url(settings.DATABASE_URL)
-if _database_url.startswith("postgres://"):
-    _database_url = "postgresql+psycopg://" + _database_url[len("postgres://"):]
-elif _database_url.startswith("postgresql://"):
-    _database_url = "postgresql+psycopg://" + _database_url[len("postgresql://"):]
+def selected_database_url(config: Settings) -> str:
+    if config.APP_ENV == "development":
+        return resolve_database_url("sqlite:///app.db")
+
+    value = (config.DATABASE_URL or "").strip()
+    if not value:
+        raise RuntimeError("DATABASE_URL is required when APP_ENV=production")
+    try:
+        url = make_url(value)
+        if url.drivername in {"postgres", "postgresql"}:
+            url = url.set(drivername="postgresql+psycopg")
+        if url.drivername != "postgresql+psycopg" or not url.database:
+            raise ValueError
+    except Exception:
+        raise RuntimeError(
+            "DATABASE_URL must be a valid PostgreSQL URL when APP_ENV=production"
+        ) from None
+    return url.render_as_string(hide_password=False)
+
+
+_database_url = selected_database_url(settings)
 _parsed_database_url = make_url(_database_url)
 _is_memory = (
     not _parsed_database_url.database or _parsed_database_url.database == ":memory:"
@@ -44,7 +60,8 @@ def _make_engine() -> Engine:
         )
     return create_engine(
         _database_url,
-        connect_args={"check_same_thread": False} if _database_url.startswith("sqlite") else {},
+        connect_args={"check_same_thread": False},
+        hide_parameters=True,
     )
 
 

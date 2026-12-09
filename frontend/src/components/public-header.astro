@@ -7,12 +7,13 @@ interface Props {
 }
 
 const { current } = Astro.props
+const floating = current === "home" || current === "about" || current === "support"
 ---
 
-{current === "home" ? (
-  <div class="sticky top-0 z-40 bg-background">
-    <AnnouncementBanner publicPage client:only="react" />
-    <div class="py-3 sm:py-5">
+{floating ? (
+  <div class="sticky top-0 z-40">
+    {current === "home" && <AnnouncementBanner publicPage client:only="react" />}
+    <div class="floating-navigation absolute inset-x-0 top-full py-3 sm:py-5">
       <TubeNavbar client:load current={current} inFlow />
     </div>
   </div>
@@ -22,3 +23,22 @@ const { current } = Astro.props
     <div class="h-16 sm:h-20" aria-hidden="true"></div>
   </>
 )}
+
+<style>
+  .floating-navigation {
+    pointer-events: none;
+  }
+  .floating-navigation :global(header) {
+    pointer-events: auto;
+    --background: #f4f8ff;
+    --foreground: #142a49;
+    --muted-foreground: #354968;
+    --border: #e4efff;
+  }
+  :global(.dark) .floating-navigation :global(header) {
+    --background: #172c50;
+    --foreground: #f4f8ff;
+    --muted-foreground: #c5d6f3;
+    --border: #536c95;
+  }
+</style>
