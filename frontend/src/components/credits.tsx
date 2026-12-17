@@ -383,11 +383,10 @@ export function CreditsContent() {
           )}
         </Tabs>
       </section>
-      <footer className="flex flex-wrap items-center justify-between gap-3 text-xs text-muted-foreground">
-        <p>Credits are gateway usage units. Holds are not finalized charges.</p>
+      <footer className="text-xs">
         <a
           href="/dashboard/playground"
-          className="flex items-center gap-1 font-medium text-foreground hover:underline"
+          className="inline-flex items-center gap-1 font-medium text-foreground hover:underline"
         >
           Open Playground
           <ArrowUpRight className="size-3.5" />
@@ -430,7 +429,7 @@ function Charges({
               <TableHead className="text-right">Output</TableHead>
               <TableHead>Status</TableHead>
               <TableHead className="pr-6 text-right">
-                Charge · credits
+                Charge (credits)
               </TableHead>
             </TableRow>
           </TableHeader>

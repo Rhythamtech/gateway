@@ -280,9 +280,6 @@ export function SettingsContent({ user }: { user: CurrentUser }) {
               <label htmlFor="settings-theme" className="text-sm font-medium">
                 Theme
               </label>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Light, dark, or follow the system.
-              </p>
             </div>
             <Select
               value={theme}
@@ -308,9 +305,6 @@ export function SettingsContent({ user }: { user: CurrentUser }) {
               >
                 Theme style
               </label>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Color palette for the interface.
-              </p>
             </div>
             <Select
               value={themeStyle}
@@ -337,14 +331,9 @@ export function SettingsContent({ user }: { user: CurrentUser }) {
         aria-labelledby="settings-observability"
         className="grid min-w-0 gap-4 border-t pt-6 @min-[680px]/settings:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]"
       >
-        <div>
-          <h3 id="settings-observability" className="text-sm font-semibold">
-            Observability
-          </h3>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Choose what Gateway records or exports for your future requests.
-          </p>
-        </div>
+        <h3 id="settings-observability" className="text-sm font-semibold">
+          Observability
+        </h3>
         <form
           onSubmit={savePreferences}
           className="min-w-0 divide-y rounded-xl border bg-card"

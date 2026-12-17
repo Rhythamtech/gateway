@@ -71,7 +71,7 @@ function StrategyBadge({ strategy }: { strategy: string }) {
         className="gap-1 border-sky-500/40 px-1.5 text-sky-600 dark:text-sky-400"
       >
         <IconRoute className="size-3" />
-        Runtime Fallback
+        Failover
       </Badge>
     )
   }
@@ -136,8 +136,7 @@ function RoutingPipelineVisualizer({ group }: { group: ModelGroup }) {
                 variant="outline"
                 className="border-sky-500/40 font-mono text-xs text-sky-600 dark:text-sky-400"
               >
-                <IconRoute className="mr-1 size-3" />
-                Runtime Fallback
+                Failover
               </Badge>
             </div>
             <span className="text-xs text-muted-foreground">
@@ -247,14 +246,13 @@ function RoutingPipelineVisualizer({ group }: { group: ModelGroup }) {
           <div className="flex flex-wrap items-center justify-between gap-2">
             <div className="flex items-center gap-2">
               <CardTitle className="text-sm font-semibold">
-                Traffic Distribution Breakdown
+                Traffic split
               </CardTitle>
               <Badge
                 variant="outline"
                 className="border-amber-500/40 font-mono text-xs text-amber-600 dark:text-amber-400"
               >
-                <IconScale className="mr-1 size-3" />
-                Weighted Round Robin
+                Weighted round robin
               </Badge>
             </div>
             <span className="text-xs text-muted-foreground">
@@ -262,9 +260,7 @@ function RoutingPipelineVisualizer({ group }: { group: ModelGroup }) {
             </span>
           </div>
           <CardDescription className="text-xs">
-            Inbound traffic is split across candidates proportional to weight.
-            If a candidate encounters exhaustion, traffic falls over to the
-            remaining routes.
+            Gateway splits traffic by weight and skips exhausted members.
           </CardDescription>
         </CardHeader>
         <CardContent className="space-y-3">
@@ -331,14 +327,13 @@ function RoutingPipelineVisualizer({ group }: { group: ModelGroup }) {
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-2">
             <CardTitle className="text-sm font-semibold">
-              Cyclic Load-Balancing Pipeline
+              Rotation order
             </CardTitle>
             <Badge
               variant="outline"
               className="font-mono text-xs text-muted-foreground"
             >
-              <IconRefresh className="mr-1 size-3" />
-              Round Robin
+              Round robin
             </Badge>
           </div>
           <span className="text-xs text-muted-foreground">
@@ -347,9 +342,7 @@ function RoutingPipelineVisualizer({ group }: { group: ModelGroup }) {
           </span>
         </div>
         <CardDescription className="text-xs">
-          Requests rotate cyclically across all eligible candidate models. If a
-          candidate is exhausted, traffic automatically advances to the next
-          member.
+          Gateway rotates through eligible members and skips exhausted ones.
         </CardDescription>
       </CardHeader>
       <CardContent>
@@ -654,7 +647,7 @@ function ModelGroupDetailInner() {
       <div className="flex flex-col items-start justify-between gap-2 px-4 lg:flex-row lg:items-center lg:px-6">
         <div className="flex flex-col gap-1">
           <p className="text-sm text-muted-foreground">
-            Runtime Fallback tries lower priority numbers first. Weights spread
+            Failover tries lower priority numbers first. Weights spread
             traffic in weighted round-robin mode.
           </p>
           {group.is_enabled && !hasEligibleMember ? (

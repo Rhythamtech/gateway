@@ -594,8 +594,7 @@ function PersonalOverview({ user }: { user: CurrentUser }) {
         <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
           <Activity className="size-3.5 text-primary" />
           <span>
-            My account · all recorded API-key traffic. This is not gateway-wide
-            usage.
+            Recorded traffic across your API keys.
           </span>
         </div>
       ) : null}
@@ -876,15 +875,13 @@ function PersonalOverview({ user }: { user: CurrentUser }) {
                 <div>
                   <h3 className="text-base font-semibold">Call activity</h3>
                   <p className="mt-1 text-xs text-muted-foreground">
-                    Completed attempts by UTC hour of day, combined across this
-                    period.
+                    Completed attempts by hour (UTC)
                   </p>
                 </div>
                 <span className="text-xs text-muted-foreground">
                   {data
                     ? `${dateLabel(data.from_date)} – ${dateLabel(data.to_date)}`
-                    : `${dateLabel(range.from)} – ${dateLabel(range.to)}`}{" "}
-                  · UTC
+                    : `${dateLabel(range.from)} – ${dateLabel(range.to)}`}
                 </span>
               </div>
               {!data ? (
@@ -1175,8 +1172,6 @@ function CallOutcomes({
   const success = totals?.successful_call_count ?? 0
   const failed = totals?.failed_call_count ?? 0
   const other = Math.max(0, calls - success - failed)
-  const percent = (value: number) =>
-    calls ? `${((value / calls) * 100).toFixed(1)}%` : "—"
   return (
     <section
       aria-label="Recorded call outcomes"
@@ -1238,9 +1233,6 @@ function CallOutcomes({
               </dt>
               <dd className="text-right tabular-nums">
                 {totals ? success.toLocaleString() : "—"}
-                <span className="ml-2 text-xs text-muted-foreground">
-                  {percent(success)}
-                </span>
               </dd>
             </div>
             <div className="flex items-center justify-between gap-2">
@@ -1250,24 +1242,21 @@ function CallOutcomes({
               </dt>
               <dd className="text-right tabular-nums">
                 {totals ? failed.toLocaleString() : "—"}
-                <span className="ml-2 text-xs text-muted-foreground">
-                  {percent(failed)}
-                </span>
               </dd>
             </div>
             {other > 0 && (
               <div className="flex items-center justify-between gap-2">
-                <dt>Other recorded</dt>
+                <dt>Other</dt>
                 <dd className="tabular-nums">
-                  {other.toLocaleString()} · {percent(other)}
+                  {other.toLocaleString()}
                 </dd>
               </div>
             )}
           </dl>
           <p className="mt-auto pt-6 text-xs leading-5 text-muted-foreground">
             {calls
-              ? "Unsuccessful includes failed and timed-out attempts. Traced calls are not billing records."
-              : "Outcome shares appear when this period has recorded calls."}
+              ? "Unsuccessful includes failed and timed-out attempts."
+              : "No calls recorded for this period."}
           </p>
         </>
       )}

@@ -624,7 +624,7 @@ export function ProviderSetup({
                       {memberships(model.id)
                         .map(
                           (group) =>
-                            `${group.name} (${group.model_id})${group.is_enabled ? "" : " — disabled"}`
+                            `${group.name} (${group.model_id})${group.is_enabled ? "" : " (disabled)"}`
                         )
                         .join(", ")}
                     </p>

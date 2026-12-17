@@ -709,10 +709,6 @@ export function ProviderDetailContent() {
             <Card>
               <CardHeader>
                 <CardTitle className="text-base">Credit history</CardTitle>
-                <CardDescription>
-                  Additions and charges recorded against this provider&apos;s
-                  balance, newest first.
-                </CardDescription>
               </CardHeader>
               <CardContent className="min-w-0">
                 {historyError !== null ? (

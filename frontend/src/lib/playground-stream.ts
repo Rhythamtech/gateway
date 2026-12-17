@@ -228,7 +228,7 @@ export async function readChatResponse(
         ? "Output limit reached"
         : !state.content
           ? reasoning
-            ? "Reasoning only — no answer returned"
+            ? "Reasoning only. The model returned no answer."
             : "No answer returned"
           : "Completed"
     return state

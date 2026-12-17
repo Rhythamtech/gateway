@@ -287,18 +287,13 @@ export function UsageRecordsCard({
   return (
     <Card>
       <CardHeader>
-        <div className="flex flex-col gap-1">
-          <div className="flex items-center justify-between gap-3">
-            <CardTitle>Recent requests</CardTitle>
-            {ready && !empty ? (
-              <span className="text-xs text-muted-foreground tabular-nums">
-                {state.total.toLocaleString("en-US")} total recorded
-              </span>
-            ) : null}
-          </div>
-          <CardDescription>
-            Your latest charged requests, newest first.
-          </CardDescription>
+        <div className="flex items-center justify-between gap-3">
+          <CardTitle>Recent requests</CardTitle>
+          {ready && !empty ? (
+            <span className="text-xs text-muted-foreground tabular-nums">
+              {state.total.toLocaleString("en-US")} total recorded
+            </span>
+          ) : null}
         </div>
         {ready && !empty ? (
           <CardAction>

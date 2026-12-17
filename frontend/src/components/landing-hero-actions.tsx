@@ -31,7 +31,7 @@ export function LandingHeroActions() {
           "public-primary-capsule"
         )}
       >
-        {isAuth ? "Open dashboard" : "Get Started"}
+        {isAuth ? "Open dashboard" : "Create account"}
       </a>
       <a
         href="/docs"
@@ -40,7 +40,7 @@ export function LandingHeroActions() {
           "rounded-full border border-white/55 bg-[#1257a5]/80 px-4 text-white hover:bg-[#144f9a] hover:no-underline focus-visible:ring-white"
         )}
       >
-        Explore Documentation
+        API docs
       </a>
     </div>
   )

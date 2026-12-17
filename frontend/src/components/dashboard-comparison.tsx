@@ -1,5 +1,5 @@
 import * as React from "react"
-import { RefreshCw, X, Layers } from "lucide-react"
+import { RefreshCw, X } from "lucide-react"
 import {
   getApiKeyUsage,
   getGatewayModelUsage,
@@ -200,16 +200,15 @@ export default function DashboardComparison({
     >
       <div className="flex flex-wrap items-start justify-between gap-4 border-b p-4 sm:p-6">
         <div>
-          <h3 className="flex items-center gap-2 font-semibold">
-            <Layers className="size-4" />
-            Selected-subject comparison
+          <h3 className="font-semibold">
+            Usage comparison
           </h3>
           <p className="mt-1 text-xs leading-5 text-muted-foreground">
-            Select up to four subjects, then compare their recorded usage.
+            Select up to four subjects.
           </p>
         </div>
         <div className="text-xs text-muted-foreground">
-          {from} – {to} · UTC
+          {from} – {to} (UTC)
         </div>
       </div>
       <div className="flex flex-col gap-4 p-4 sm:p-6">
@@ -308,7 +307,7 @@ export default function DashboardComparison({
             ) : (
               <>
                 <span>
-                  Model catalog · page {catalogPage}
+                  Page {catalogPage}
                   {catalogReady
                     ? ` of ${Math.max(1, Math.ceil((catalog?.total ?? 0) / 20))}`
                     : ""}

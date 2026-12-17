@@ -1,0 +1,140 @@
+---
+import { buttonVariants } from "@/components/ui/button"
+
+const models = [
+  { name: "Astra", multiplier: 1 },
+  { name: "GPT-6.2 Sol", multiplier: 2.5 },
+  { name: "GPT-6.1 Sol", multiplier: 2.5 },
+  { name: "GPT-6 Sol", multiplier: 2.5 },
+  { name: "GPT-5.6 Sol", multiplier: 2.5 },
+  { name: "GPT-6.1 Terra", multiplier: 5 },
+  { name: "GPT-5.6 Terra", multiplier: 5 },
+  { name: "GPT-6 Luna", multiplier: 100 },
+  { name: "GPT-5.5", multiplier: 2 },
+  { name: "GPT-5.6 Luna", multiplier: 50 },
+]
+
+const price = Number(import.meta.env.PUBLIC_CREDIT_PACK_PRICE_USD)
+const packCredits = Number(import.meta.env.PUBLIC_CREDIT_PACK_CREDITS)
+const hasPack =
+  Number.isFinite(price) &&
+  price >= 0.01 &&
+  Number.isSafeInteger(packCredits) &&
+  packCredits > 0
+const credits = hasPack ? packCredits : 1_000_000
+const formatMillions = new Intl.NumberFormat("en-US", {
+  maximumFractionDigits: 7,
+})
+const formatPrice = new Intl.NumberFormat("en-US", {
+  style: "currency",
+  currency: "USD",
+  trailingZeroDisplay: "stripIfInteger",
+})
+const creditAmount = `${formatMillions.format(credits / 1_000_000)}M`
+---
+
+<section
+  id="credit-plans"
+  aria-labelledby="credit-plans-title"
+  class="plans-section border-y border-border"
+>
+  <div class="public-width grid items-start gap-8 py-12 sm:py-16 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] lg:gap-12">
+    <div class="pack-panel rounded-2xl border border-border p-5 sm:p-8">
+      <h2
+        id="credit-plans-title"
+        class="mb-3 text-sm font-semibold text-primary"
+      >
+        Credit plans
+      </h2>
+      <p class="pack-headline text-balance font-semibold tracking-tight">
+        Make every credit go further.
+      </p>
+      <p class="mt-3 max-w-[36ch] text-sm leading-relaxed text-muted-foreground sm:text-base">
+        One balance for ten models. Get up to 100 tokens per credit with GPT-6
+        Luna.
+      </p>
+      <div class="mt-7 border-t border-border pt-5">
+        <p class="text-sm font-medium text-muted-foreground">
+          {hasPack ? "Credit pack" : "Example credit pack"}
+        </p>
+        <p class="mt-1 text-2xl font-semibold tracking-tight tabular-nums">
+          {hasPack
+            ? `${formatPrice.format(price)} USD for ${creditAmount} credits`
+            : `${creditAmount} credits`}
+        </p>
+        <a
+          href="/dashboard/support"
+          class={buttonVariants({ size: "lg", className: "mt-5" })}
+        >
+          {hasPack ? "Request this pack" : "Ask about credit packs"}
+        </a>
+      </div>
+    </div>
+
+    <div>
+      <table
+        class="w-full text-left text-sm tabular-nums"
+        aria-describedby="token-estimate-note"
+      >
+        <caption class="mb-3 text-left text-xl font-semibold tracking-tight">
+          {`Tokens for ${creditAmount} credits`}
+        </caption>
+        <thead class="text-xs text-muted-foreground sm:text-sm">
+          <tr class="border-b border-border">
+            <th scope="col" class="py-2 pr-1 font-medium">
+              Model
+            </th>
+            <th scope="col" class="px-1 py-2 text-right font-medium">
+              Multiplier
+            </th>
+            <th scope="col" class="py-2 pl-1 text-right font-medium">
+              Tokens
+            </th>
+          </tr>
+        </thead>
+        <tbody>
+          {models.map(({ name, multiplier }) => (
+            <tr class="border-b border-border">
+              <th scope="row" class="py-2 pr-1 font-medium">
+                {name}
+              </th>
+              <td class="px-1 py-2 text-right text-muted-foreground">
+                {multiplier}×
+              </td>
+              <td class="py-2 pl-1 text-right font-semibold">
+                {formatMillions.format((credits / 1_000_000) * multiplier)}M
+              </td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <p
+        id="token-estimate-note"
+        class="mt-3 text-xs leading-relaxed text-muted-foreground"
+      >
+        Estimates apply the model’s multiplier to the full credit amount. Actual
+        usage is charged at the configured model rate.
+      </p>
+    </div>
+  </div>
+</section>
+
+<style>
+  .plans-section {
+    background: color-mix(in oklab, var(--muted) 55%, var(--background));
+  }
+
+  .pack-panel {
+    background: linear-gradient(
+      135deg,
+      color-mix(in oklab, #438cfd 13%, var(--card)),
+      var(--card) 70%
+    );
+  }
+
+  .pack-headline {
+    max-width: 14ch;
+    font-size: clamp(2rem, 4.2vw, 3.75rem);
+    line-height: 1.02;
+  }
+</style>

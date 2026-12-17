@@ -46,7 +46,7 @@ const navigation = [
   { title: "Dashboard", url: "/dashboard", icon: Gauge },
   { title: "Playground", url: "/dashboard/playground", icon: Sparkles },
   { title: "Models", url: "/dashboard/models", icon: Layers3 },
-  { title: "API Keys", url: "/dashboard/api-keys", icon: KeyRound },
+  { title: "API keys", url: "/dashboard/api-keys", icon: KeyRound },
   { title: "Credits", url: "/dashboard/credits", icon: Coins },
   {
     title: "Providers",
@@ -55,7 +55,7 @@ const navigation = [
     superuserOnly: true,
   },
   {
-    title: "Model Groups",
+    title: "Model groups",
     url: "/dashboard/model-groups",
     icon: Boxes,
     superuserOnly: true,

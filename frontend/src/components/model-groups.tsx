@@ -71,7 +71,7 @@ export function StrategyBadge({ strategy }: { strategy: string }) {
         className="gap-1 border-sky-500/40 px-1.5 text-sky-600 dark:text-sky-400"
       >
         <IconRoute className="size-3" />
-        Runtime Fallback
+        Failover
       </Badge>
     )
   }

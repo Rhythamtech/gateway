@@ -100,7 +100,7 @@ export default function DashboardDailyUsage({
         <div>
           <h3 className="text-base font-semibold">Daily usage</h3>
           <p className="mt-1 text-xs leading-5 text-muted-foreground">
-            {scopeLabel} · {from} – {to} · UTC
+            {scopeLabel} ({from} – {to} UTC)
           </p>
         </div>
         <Button
@@ -157,7 +157,7 @@ export default function DashboardDailyUsage({
             <Table>
               <TableHeader>
                 <TableRow>
-                  <TableHead className="pl-4 sm:pl-5">Day · UTC</TableHead>
+                  <TableHead className="pl-4 sm:pl-5">Day (UTC)</TableHead>
                   <TableHead className="text-right">Calls</TableHead>
                   <TableHead className="text-right">Outcomes</TableHead>
                   <TableHead className="text-right">Tokens</TableHead>

@@ -168,10 +168,9 @@ export function UsageAnalyticsDrawer({
     >
       <DrawerContent>
         <DrawerHeader className="shrink-0 gap-1 border-b">
-          <DrawerTitle>Usage — {subject.label}</DrawerTitle>
+          <DrawerTitle>Usage for {subject.label}</DrawerTitle>
           <DrawerDescription>
-            Operational usage of actual attempts, including retries — not
-            billing.{" "}
+            Counts include provider retries. See Credits for charges.{" "}
             {analytics
               ? `${analytics.from_date} – ${analytics.to_date} (UTC)`
               : null}

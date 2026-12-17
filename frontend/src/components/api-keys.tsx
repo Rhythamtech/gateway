@@ -423,8 +423,7 @@ export function ApiKeysContent({ user }: ApiKeysContentProps) {
               <DrawerHeader className="gap-1">
                 <DrawerTitle>Create API key</DrawerTitle>
                 <DrawerDescription>
-                  Give the key a name so you can recognize it later. The secret
-                  is shown once, right after creation.
+                  Gateway shows the secret once, when you create the key.
                 </DrawerDescription>
               </DrawerHeader>
               <form
@@ -501,7 +500,8 @@ export function ApiKeysContent({ user }: ApiKeysContentProps) {
               <DrawerHeader className="gap-1">
                 <DrawerTitle>API key created</DrawerTitle>
                 <DrawerDescription>
-                  The secret for “{drawerState.keyName}” is shown only once.
+                  Save the secret for “{drawerState.keyName}” before closing.
+                  Gateway shows it only once.
                 </DrawerDescription>
               </DrawerHeader>
               <div className="flex flex-col gap-3 px-4 text-sm">
@@ -527,10 +527,6 @@ export function ApiKeysContent({ user }: ApiKeysContentProps) {
                     {copied ? "Copied" : "Copy"}
                   </Button>
                 </div>
-                <p className="text-xs text-amber-700 dark:text-amber-400">
-                  Save this key securely before closing this panel. You can only
-                  view it once.
-                </p>
               </div>
               <DrawerFooter>
                 <DrawerClose asChild>

@@ -2,7 +2,7 @@
 
 import * as React from "react"
 import { toast } from "sonner"
-import { Check, Copy, Cpu, Layers, ShieldCheck } from "lucide-react"
+import { Check, Copy } from "lucide-react"
 
 import { cn } from "@/lib/utils"
 import { Badge } from "@/components/ui/badge"
@@ -178,13 +178,7 @@ export function DocsView() {
           <main className="min-w-0 space-y-12">
             {/* SECTION: Quickstart */}
             <section id="quickstart" className="scroll-mt-24 space-y-4">
-              <div className="space-y-1">
-                <h1 className="public-title font-semibold">Quickstart</h1>
-                <p className="text-sm leading-relaxed text-muted-foreground">
-                  Create a Gateway API key and use a configured model ID in your
-                  first request.
-                </p>
-              </div>
+              <h1 className="public-title font-semibold">Quickstart</h1>
 
               <Card>
                 <CardHeader className="pb-3">
@@ -225,7 +219,7 @@ export function DocsView() {
 
               <div className="space-y-3">
                 <h3 className="text-sm font-semibold">
-                  Make Your First Request
+                  Send your first request
                 </h3>
                 <Tabs defaultValue="python" className="w-full">
                   <TabsList
@@ -365,19 +359,14 @@ main();`}
 
             {/* SECTION: Authentication */}
             <section id="authentication" className="scroll-mt-24 space-y-4">
-              <div className="space-y-1">
-                <h2 className="text-2xl font-semibold tracking-tight">
-                  Authentication
-                </h2>
-                <p className="text-sm text-muted-foreground">
-                  Authenticate API requests using standard HTTP Bearer tokens.
-                </p>
-              </div>
+              <h2 className="text-2xl font-semibold tracking-tight">
+                Authentication
+              </h2>
 
               <Card>
                 <CardHeader>
                   <CardTitle className="text-sm">
-                    Authorization Header
+                    Authorization header
                   </CardTitle>
                   <CardDescription className="text-xs">
                     Every request to <code>/v1/*</code> must include your secret
@@ -391,8 +380,7 @@ main();`}
 
                   <div className="space-y-1 rounded-lg border border-amber-500/20 bg-amber-500/10 p-4 text-xs text-amber-900 dark:text-amber-200">
                     <p className="flex items-center gap-1.5 font-semibold">
-                      <ShieldCheck className="h-4 w-4" />
-                      Key Protection Rules
+                      Keep API keys private
                     </p>
                     <p className="leading-relaxed">
                       Never expose your Gateway API key in client-side
@@ -409,22 +397,15 @@ main();`}
 
             {/* SECTION: Models & Routing */}
             <section id="models" className="scroll-mt-24 space-y-4">
-              <div className="space-y-1">
-                <h2 className="text-2xl font-semibold tracking-tight">
-                  Models & Addressing
-                </h2>
-                <p className="text-sm text-muted-foreground">
-                  Access upstream models from multiple providers using
-                  provider-qualified IDs or unified Model Groups.
-                </p>
-              </div>
+              <h2 className="text-2xl font-semibold tracking-tight">
+                Model IDs
+              </h2>
 
               <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
                 <Card>
                   <CardHeader className="pb-2">
                     <CardTitle className="flex items-center gap-2 text-sm">
-                      <Cpu className="h-4 w-4 text-primary" />
-                      Provider-Qualified IDs
+                      Provider-qualified IDs
                     </CardTitle>
                   </CardHeader>
                   <CardContent className="space-y-2 text-xs text-muted-foreground">
@@ -443,13 +424,12 @@ main();`}
                 <Card>
                   <CardHeader className="pb-2">
                     <CardTitle className="flex items-center gap-2 text-sm">
-                      <Layers className="h-4 w-4 text-primary" />
-                      Model Groups (Failovers)
+                      Model group IDs
                     </CardTitle>
                   </CardHeader>
                   <CardContent className="space-y-2 text-xs text-muted-foreground">
                     <p>
-                      Model Groups group multiple models under one identifier.
+                      A model group gives several provider models one ID.
                       If the primary model encounters a 5xx error or rate limit,
                       Gateway automatically fails over to the next configured
                       fallback model.
@@ -479,7 +459,7 @@ main();`}
 
             <Separator />
 
-            {/* SECTION: Chat Completions */}
+            {/* SECTION: Chat completions */}
             <section id="chat-completions" className="scroll-mt-24 space-y-4">
               <div className="space-y-1">
                 <div className="flex items-center gap-2">
@@ -489,18 +469,16 @@ main();`}
                   </span>
                 </div>
                 <h2 className="text-2xl font-semibold tracking-tight">
-                  Chat Completions
+                  Chat completions
                 </h2>
                 <p className="text-sm text-muted-foreground">
-                  OpenAI-compatible chat completion endpoint supporting
-                  multi-turn conversations, tool calling, and structured
-                  parameters.
+                  Use the OpenAI SDK for multi-turn conversations and tool calls.
                 </p>
               </div>
 
               <Card>
                 <CardHeader>
-                  <CardTitle className="text-sm">Request Parameters</CardTitle>
+                  <CardTitle className="text-sm">Request parameters</CardTitle>
                 </CardHeader>
                 <CardContent className="p-0">
                   <Table>
@@ -602,18 +580,17 @@ main();`}
                   </span>
                 </div>
                 <h2 className="text-2xl font-semibold tracking-tight">
-                  Anthropic Messages Protocol
+                  Anthropic Messages API
                 </h2>
                 <p className="text-sm text-muted-foreground">
-                  Native compatibility with Anthropic’s wire protocol. Point the
-                  official Anthropic SDK directly at the Gateway.
+                  Set the Anthropic SDK’s base URL to Gateway.
                 </p>
               </div>
 
               <Card>
                 <CardHeader className="pb-3">
                   <CardTitle className="text-sm font-semibold">
-                    Anthropic Python SDK Example
+                    Anthropic Python example
                   </CardTitle>
                 </CardHeader>
                 <CardContent>
@@ -666,8 +643,7 @@ print(message.content[0].text)`}
                   Streaming (SSE)
                 </h2>
                 <p className="text-sm text-muted-foreground">
-                  Set <code>"stream": true</code> to receive tokens as
-                  Server-Sent Events.
+                  Set <code>"stream": true</code> to receive server-sent events.
                 </p>
               </div>
 
@@ -692,17 +668,11 @@ for chunk in stream:
 
             <Separator />
 
-            {/* SECTION: Error Reference */}
+            {/* SECTION: Error reference */}
             <section id="errors" className="scroll-mt-24 space-y-4">
-              <div className="space-y-1">
-                <h2 className="text-2xl font-semibold tracking-tight">
-                  Error Reference
-                </h2>
-                <p className="text-sm text-muted-foreground">
-                  Standardized error codes conforming to OpenAI wire
-                  specifications.
-                </p>
-              </div>
+              <h2 className="text-2xl font-semibold tracking-tight">
+                Error reference
+              </h2>
 
               <Card>
                 <CardContent className="p-0">

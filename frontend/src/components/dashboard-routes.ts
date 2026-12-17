@@ -53,7 +53,7 @@ const routes = [
   ),
   route(
     "/dashboard/model-groups",
-    "Model Groups",
+    "Model groups",
     () =>
       import("@/components/model-groups").then((m) => ({
         default: m.ModelGroupsContent,
@@ -86,7 +86,7 @@ const routes = [
       default: m.ModelCatalogContent,
     }))
   ),
-  route("/dashboard/api-keys", "API Keys", () =>
+  route("/dashboard/api-keys", "API keys", () =>
     import("@/components/api-keys").then((m) => ({ default: m.ApiKeysContent }))
   ),
   route("/dashboard/credits", "Credits", () =>

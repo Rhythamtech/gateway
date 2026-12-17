@@ -146,7 +146,7 @@ export function TubeNavbar({ current, inFlow = false }: TubeNavbarProps) {
                   inFlow && "public-primary-capsule"
                 )}
               >
-                Get Started
+                Create account
               </a>
             </div>
           )}
@@ -256,7 +256,7 @@ export function TubeNavbar({ current, inFlow = false }: TubeNavbarProps) {
                           className: "w-full rounded-full",
                         })}
                       >
-                        Get Started
+                        Create account
                       </a>
                       <a
                         href="/login"

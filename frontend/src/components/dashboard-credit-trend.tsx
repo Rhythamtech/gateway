@@ -57,8 +57,7 @@ export function DashboardCreditTrend({ refreshTick }: { refreshTick: number }) {
     >
       <h3 className="font-semibold">Remaining credit history</h3>
       <p className="mt-1 mb-6 text-xs text-muted-foreground">
-        Balance after each of the latest {HISTORY_LIMIT} ledger entries · Across
-        all keys and dates
+        Latest {HISTORY_LIMIT} ledger entries across all keys
       </p>
       {!current ? (
         <Skeleton className="h-52 w-full" />

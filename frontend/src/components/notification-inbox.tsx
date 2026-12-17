@@ -22,7 +22,6 @@ import {
   SheetContent,
   SheetHeader,
   SheetTitle,
-  SheetDescription,
 } from "@/components/ui/sheet"
 import { Separator } from "@/components/ui/separator"
 import { Alert, AlertDescription } from "@/components/ui/alert"
@@ -123,12 +122,12 @@ export function NotificationInbox({
           {!!data?.unread_count && <Badge>{data.unread_count}</Badge>}
         </Button>
       </SheetTrigger>
-      <SheetContent className="w-full overflow-y-auto sm:max-w-lg">
+      <SheetContent
+        aria-describedby={undefined}
+        className="w-full overflow-y-auto sm:max-w-lg"
+      >
         <SheetHeader>
           <SheetTitle>Notifications</SheetTitle>
-          <SheetDescription>
-            Support, credit and account updates.
-          </SheetDescription>
         </SheetHeader>
         <div className="flex flex-col gap-4 px-4 pb-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -198,7 +197,7 @@ export function NotificationInbox({
                       <h3 className="font-medium">
                         {item.title.replace(/(\d+)\.000000/g, "$1")}
                       </h3>
-                      {!item.read_at && <Badge variant="secondary">New</Badge>}
+                      {!item.read_at && <Badge variant="secondary">Unread</Badge>}
                     </div>
                     <p className="text-sm text-muted-foreground">
                       {item.message}

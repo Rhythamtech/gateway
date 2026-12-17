@@ -291,7 +291,7 @@ export function PlaygroundContent({ user }: PlaygroundProps) {
           for (const g of groupList.items) {
             const strategyLabel =
               g.routing_strategy === "runtime_fallback"
-                ? "Runtime Fallback"
+                ? "Failover"
                 : g.routing_strategy === "weighted_round_robin"
                   ? "Weighted Round-Robin"
                   : "Round-Robin"
@@ -901,7 +901,7 @@ export function PlaygroundContent({ user }: PlaygroundProps) {
                 className="h-4 px-1.5 py-0 text-[10px] font-normal text-muted-foreground"
               >
                 {activeModelChoice.strategy === "runtime_fallback"
-                  ? "Runtime Fallback"
+                  ? "Failover"
                   : activeModelChoice.strategy === "weighted_round_robin"
                     ? "WRR"
                     : "Group"}
@@ -1043,10 +1043,10 @@ export function PlaygroundContent({ user }: PlaygroundProps) {
                     >
                       {m.category === "model-group"
                         ? m.strategy === "runtime_fallback"
-                          ? "Runtime Fallback"
+                          ? "Failover"
                           : m.strategy === "weighted_round_robin"
                             ? "Weighted"
-                            : "Round Robin"
+                            : "Round robin"
                         : "Direct"}
                     </Badge>
                   ) : null}
@@ -1308,7 +1308,6 @@ export function PlaygroundContent({ user }: PlaygroundProps) {
                   id="manual-key"
                   type="password"
                   autoComplete="off"
-                  placeholder="Paste your key"
                   value={keyInput}
                   onChange={(event) => setKeyInput(event.target.value)}
                 />

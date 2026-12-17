@@ -6,7 +6,6 @@ import {
   SheetContent,
   SheetHeader,
   SheetTitle,
-  SheetDescription,
 } from "@/components/ui/sheet"
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs"
 import {
@@ -43,6 +42,7 @@ export function PlaygroundSettings(props: SettingsProps) {
   return (
     <Sheet open={props.open} onOpenChange={props.onOpenChange}>
       <SheetContent
+        aria-describedby={undefined}
         side={mobile ? "bottom" : "right"}
         className={
           mobile
@@ -52,9 +52,6 @@ export function PlaygroundSettings(props: SettingsProps) {
       >
         <SheetHeader className="border-b p-5 pr-12">
           <SheetTitle>Settings</SheetTitle>
-          <SheetDescription>
-            Configure your next request. Changes apply when you send a message.
-          </SheetDescription>
         </SheetHeader>
         <Tabs defaultValue="instructions" className="min-h-0 flex-1 gap-5 pt-5">
           <TabsList className="mx-5" aria-label="Playground settings">
@@ -142,9 +139,6 @@ export function PlaygroundSettings(props: SettingsProps) {
               {props.assistantFormat && props.onAssistantFormatChange ? (
                 <Field>
                   <FieldLabel>Default assistant format</FieldLabel>
-                  <FieldDescription>
-                    Choose whether assistant responses format markdown or display as raw plain text.
-                  </FieldDescription>
                   <ToggleGroup
                     type="single"
                     value={props.assistantFormat}

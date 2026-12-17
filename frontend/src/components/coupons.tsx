@@ -39,7 +39,6 @@ import {
 import {
   Sheet,
   SheetContent,
-  SheetDescription,
   SheetHeader,
   SheetTitle,
 } from "@/components/ui/sheet"
@@ -192,16 +191,14 @@ function CouponOverviewSheet({
       }}
     >
       <SheetContent
+        aria-describedby={undefined}
         side="right"
         className="w-full sm:max-w-2xl md:max-w-3xl lg:max-w-4xl p-0 flex flex-col gap-0 overflow-hidden"
       >
         <SheetHeader className="border-b px-6 py-4">
           <SheetTitle className="text-base font-semibold">
-            Coupon Overview
+            Coupon details
           </SheetTitle>
-          <SheetDescription className="text-xs text-muted-foreground">
-            Inspect coupon details, update settings, and review redemptions.
-          </SheetDescription>
         </SheetHeader>
 
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
@@ -421,9 +418,6 @@ export function CouponsContent() {
       <Card>
         <CardHeader>
           <CardTitle>Coupons</CardTitle>
-          <CardDescription>
-            Select a coupon to edit its name or review redemptions.
-          </CardDescription>
         </CardHeader>
         <CardContent>
           {loading ? (
@@ -601,9 +595,6 @@ function CreateCoupon({ onCreated }: { onCreated: () => void }) {
     <Card>
       <CardHeader>
         <CardTitle>Create a coupon</CardTitle>
-        <CardDescription>
-          Each redemption grants the specified credits to one user.
-        </CardDescription>
       </CardHeader>
       <CardContent>
         <Button
@@ -706,11 +697,10 @@ function CreateCoupon({ onCreated }: { onCreated: () => void }) {
                   onChange={setExpiresAt}
                   disabled={busy}
                   minDate={new Date()}
-                  placeholder="Select expiration date & time"
+                  placeholder="No expiration"
                 />
                 <FieldDescription>
-                  Leave blank for no expiration. If specified, must be after the
-                  current time.
+                  Choose a future date and time.
                 </FieldDescription>
               </Field>
               {error && <FieldError role="alert">{error}</FieldError>}

@@ -5,7 +5,6 @@ import {
   SheetContent,
   SheetHeader,
   SheetTitle,
-  SheetDescription,
 } from "@/components/ui/sheet"
 import {
   Table,
@@ -234,24 +233,20 @@ export function AnnouncementsContent() {
           </Card>
         )}
         <Sheet open={editorOpen} onOpenChange={setEditorOpen}>
-          <SheetContent className="w-full overflow-y-auto sm:max-w-2xl">
+          <SheetContent
+            aria-describedby={undefined}
+            className="w-full overflow-y-auto sm:max-w-2xl"
+          >
             <SheetHeader>
               <SheetTitle>
                 {id ? "Edit announcement" : "New announcement"}
               </SheetTitle>
-              <SheetDescription>
-                Choose who sees your message and when it appears.
-              </SheetDescription>
             </SheetHeader>
             <div className="flex flex-col gap-4 px-4 pb-6">
               <Card>
                 <CardHeader>
-                  <CardTitle>
-                    {id ? "Edit announcement" : "New announcement"}
-                  </CardTitle>
                   <CardDescription>
-                    Publish banners deliberately. Coupon creation never
-                    publishes its code automatically.
+                    Creating a coupon does not publish its code.
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -397,7 +392,7 @@ export function AnnouncementsContent() {
                               <SelectItem value="none">No coupon</SelectItem>
                               {coupons.map((c) => (
                                 <SelectItem key={c.id} value={c.id}>
-                                  {c.code} — {c.credits} credits
+                                  {c.code} ({c.credits} credits)
                                 </SelectItem>
                               ))}
                             </SelectGroup>
@@ -457,8 +452,8 @@ export function AnnouncementsContent() {
                 <CardHeader>
                   <CardTitle>Preview</CardTitle>
                   <CardDescription>
-                    Content preview. Live coupon availability and audience rules
-                    are checked by the server.
+                    Gateway checks coupon availability and audience rules when
+                    it displays the announcement.
                   </CardDescription>
                 </CardHeader>
                 <CardContent>
@@ -499,10 +494,6 @@ export function AnnouncementsContent() {
           <Card>
             <CardHeader>
               <CardTitle>Messages</CardTitle>
-              <CardDescription>
-                Published messages appear only when their schedule and audience
-                match.
-              </CardDescription>
             </CardHeader>
             <CardContent>
               <div
@@ -553,7 +544,7 @@ export function AnnouncementsContent() {
                                 {item.placement}
                               </span>
                               <span className="text-xs text-muted-foreground">
-                                {item.audience} · v{item.version}
+                                {item.audience}
                               </span>
                             </div>
                           </TableCell>

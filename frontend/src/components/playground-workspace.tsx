@@ -121,13 +121,8 @@ export function PlaygroundEmptyState({
       <div className="@container/prompts mx-auto flex min-h-full w-full max-w-[840px] flex-col justify-center gap-8 py-8 sm:py-12">
         <div className="flex flex-col items-start gap-4">
           <h2 className="text-3xl font-medium tracking-tight sm:text-4xl">
-            What would you like to test?
+            Test a model
           </h2>
-          {!hasKey && (
-            <p className="max-w-lg text-sm leading-6 text-muted-foreground">
-              Connect an API key to choose a model.
-            </p>
-          )}
           {!hasKey ? (
             <Button onClick={onConnect}>
               <KeyRound data-icon="inline-start" />
@@ -219,7 +214,7 @@ export function PlaygroundComposer({
               className="min-w-0 flex-1 text-xs font-normal text-muted-foreground"
             >
               <span className="hidden sm:inline">
-                Enter to send · Shift+Enter for a new line
+                Shift+Enter for a new line
               </span>
               <span className="sm:hidden">Enter to send</span>
             </p>

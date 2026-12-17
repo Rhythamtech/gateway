@@ -91,7 +91,6 @@ function StatusBadge({ status }: { status: SupportStatus }) {
           variant="outline"
           className="border-amber-500/40 bg-amber-500/10 font-medium text-amber-600 dark:text-amber-400"
         >
-          <span className="mr-1.5 size-1.5 rounded-full bg-amber-500" />
           Open
         </Badge>
       )
@@ -101,7 +100,6 @@ function StatusBadge({ status }: { status: SupportStatus }) {
           variant="outline"
           className="border-blue-500/40 bg-blue-500/10 font-medium text-blue-600 dark:text-blue-400"
         >
-          <span className="mr-1.5 size-1.5 animate-pulse rounded-full bg-blue-500" />
           In progress
         </Badge>
       )
@@ -111,7 +109,6 @@ function StatusBadge({ status }: { status: SupportStatus }) {
           variant="outline"
           className="border-emerald-500/40 bg-emerald-500/10 font-medium text-emerald-600 dark:text-emerald-400"
         >
-          <span className="mr-1.5 size-1.5 rounded-full bg-emerald-500" />
           Resolved
         </Badge>
       )
@@ -121,7 +118,6 @@ function StatusBadge({ status }: { status: SupportStatus }) {
           variant="outline"
           className="border-muted-foreground/30 bg-muted/20 font-medium text-muted-foreground"
         >
-          <span className="mr-1.5 size-1.5 rounded-full bg-muted-foreground" />
           Closed
         </Badge>
       )

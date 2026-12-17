@@ -1,12 +1,11 @@
 import * as React from "react"
-import { Monitor, Moon, Sun } from "lucide-react"
+import { Moon, Sun } from "lucide-react"
 
 import { useTheme, useThemeStyle } from "@/hooks/use-theme"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu,
   DropdownMenuContent,
-  DropdownMenuLabel,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuSeparator,
@@ -15,10 +14,10 @@ import {
 import { cn } from "@/lib/utils"
 import type { Theme, ThemeStyle } from "@/lib/theme"
 
-const modeOptions: { value: Theme; label: string; icon: typeof Sun }[] = [
-  { value: "light", label: "Light", icon: Sun },
-  { value: "dark", label: "Dark", icon: Moon },
-  { value: "system", label: "System", icon: Monitor },
+const modeOptions: { value: Theme; label: string }[] = [
+  { value: "light", label: "Light" },
+  { value: "dark", label: "Dark" },
+  { value: "system", label: "System" },
 ]
 
 const styleOptions: {
@@ -56,16 +55,13 @@ export function ThemeToggle({
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-48">
-        <DropdownMenuLabel className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
-          Mode
-        </DropdownMenuLabel>
         <DropdownMenuRadioGroup
+          aria-label="Color mode"
           value={theme}
           onValueChange={(value) => setTheme(value as Theme)}
         >
           {modeOptions.map((option) => (
             <DropdownMenuRadioItem key={option.value} value={option.value}>
-              <option.icon className="size-4" />
               {option.label}
             </DropdownMenuRadioItem>
           ))}
@@ -73,10 +69,8 @@ export function ThemeToggle({
 
         <DropdownMenuSeparator />
 
-        <DropdownMenuLabel className="text-[11px] font-semibold tracking-wider text-muted-foreground uppercase">
-          Theme Style
-        </DropdownMenuLabel>
         <DropdownMenuRadioGroup
+          aria-label="Theme style"
           value={themeStyle}
           onValueChange={(value) => setThemeStyle(value as ThemeStyle)}
         >

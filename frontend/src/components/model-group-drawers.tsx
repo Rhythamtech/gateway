@@ -426,7 +426,7 @@ export function ModelGroupFormDrawer({
             {modelIdInvalid ? (
               <p className="text-xs text-amber-700 dark:text-amber-400">
                 {suggestedAlias
-                  ? `Prefix it with this gateway's provider alias — e.g. “${suggestedAlias}/model-name”.`
+                  ? `Start with the provider alias, as in “${suggestedAlias}/model-name”.`
                   : "Include the provider-alias prefix, e.g. openai/gpt-4o-mini."}
               </p>
             ) : null}
@@ -448,7 +448,7 @@ export function ModelGroupFormDrawer({
                   Weighted round robin (Traffic share)
                 </SelectItem>
                 <SelectItem value="runtime_fallback">
-                  Runtime Fallback
+                  Failover
                 </SelectItem>
               </SelectContent>
             </Select>
@@ -496,10 +496,8 @@ export function ModelGroupFormDrawer({
             </div>
             {memberRows.length === 0 ? (
               <p className="text-xs text-muted-foreground">
-                Pick synced provider models to route across. Weight sets each
-                member&apos;s traffic share in weighted round-robin mode;
-                priority sets the failover order — lower numbers are tried
-                first.
+                In weighted round robin, weight sets each member&apos;s share of traffic.
+                For failover, Gateway tries lower priority numbers first.
               </p>
             ) : (
               <div className="flex flex-col gap-2">
@@ -668,7 +666,7 @@ export function ModelGroupFormDrawer({
                         >
                           {eligible
                             ? "Eligible for routing."
-                            : "Not eligible — needs an available model on an enabled provider."}
+                            : "Routing requires an available model on an enabled provider."}
                         </p>
                       ) : null}
                     </div>
@@ -755,8 +753,7 @@ export function ModelGroupActionDrawer({
           <DrawerTitle>Disable “{group.name}”?</DrawerTitle>
           <DrawerDescription>
             The group&apos;s public model ID stops resolving for inference.
-            Members are kept and the group can be re-enabled. The backend does
-            not expose group deletion.
+            You can re-enable the group with the same members.
           </DrawerDescription>
         </DrawerHeader>
         {error ? (
@@ -1006,8 +1003,7 @@ export function ModelGroupMemberFormDrawer({
                 ) : null}
                 {selectedModel && selectedProvider && !eligible ? (
                   <p className="text-xs text-amber-700 dark:text-amber-400">
-                    Unavailable on an enabled provider — the group still saves,
-                    but stays unroutable until a member is eligible.
+                    You can save the group. Routing requires at least one eligible member.
                   </p>
                 ) : null}
               </div>
