@@ -1,5 +1,5 @@
 import * as React from "react"
-import { X, Pause, Play, Megaphone, ArrowRight } from "lucide-react"
+import { X, Megaphone, ArrowRight } from "lucide-react"
 import {
   getBanners,
   getPublicBanners,
@@ -32,12 +32,11 @@ export function BannerContent({
       </span>
       <AlertDescription className="col-start-2 block min-w-0">
         <p>
-          <strong>{item.title}</strong>
-          <span> · {item.message}</span>
+          <strong>{item.title}</strong> <span>{item.message}</span>
         </p>
         {item.coupon_code && (
           <Badge variant="secondary">
-            {item.coupon_code} · {item.coupon_credits} credits
+            {item.coupon_code} ({item.coupon_credits} credits)
           </Badge>
         )}
         {item.ends_at && (
@@ -77,7 +76,6 @@ function AnnouncementTicker({
   item: Banner
   onDismiss?: () => void
 }) {
-  const [paused, setPaused] = React.useState(false)
   const group = React.useRef<HTMLDivElement>(null)
   const [duration, setDuration] = React.useState(45)
   React.useEffect(() => {
@@ -94,7 +92,12 @@ function AnnouncementTicker({
       <strong>{item.title}</strong>
       <span>{item.message}</span>
       {item.coupon_code && (
-        <Badge variant="secondary">{item.coupon_code}</Badge>
+        <Badge
+          variant="outline"
+          className="border-dashed border-zinc-950/35 bg-zinc-950/10 px-1.5 py-0 font-mono text-[11px] leading-4 font-semibold tracking-wide text-zinc-950"
+        >
+          {item.coupon_code}
+        </Badge>
       )}
       {item.ends_at && (
         <span>
@@ -107,12 +110,11 @@ function AnnouncementTicker({
     <Alert
       variant="announcement"
       role="status"
-      className="grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 px-2 py-1 sm:px-4"
+      className="min-h-7 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 border-amber-500/60 bg-amber-400 bg-linear-to-r from-amber-300 via-amber-400 to-yellow-300 px-2 py-0.5 text-zinc-950 sm:px-4 dark:border-amber-500/50 dark:bg-amber-400 dark:from-amber-400 dark:via-yellow-300 dark:to-amber-400 dark:text-zinc-950"
     >
-      <AlertDescription className="col-start-1 block min-w-0">
+      <AlertDescription className="col-start-1 block min-w-0 text-xs leading-tight text-zinc-950">
         <div
           className="announcement-ticker"
-          data-paused={paused}
           tabIndex={0}
           role="region"
           aria-label="Announcement, pauses when focused"
@@ -142,38 +144,33 @@ function AnnouncementTicker({
           </div>
         </div>
       </AlertDescription>
-      <div className="flex shrink-0 items-center gap-1">
-        {item.action_url && (
-          <Button asChild size="sm" variant="link" className="max-w-36">
-            <a href={item.action_url}>
-              <span className="truncate">{item.action_label}</span>
-            </a>
-          </Button>
-        )}
-        <Button
-          size="icon"
-          variant="ghost"
-          aria-label={
-            paused
-              ? "Resume announcement scrolling"
-              : "Pause announcement scrolling"
-          }
-          aria-pressed={paused}
-          onClick={() => setPaused((value) => !value)}
-        >
-          {paused ? <Play /> : <Pause />}
-        </Button>
-        {item.dismissible && onDismiss && (
-          <Button
-            size="icon"
-            variant="ghost"
-            onClick={onDismiss}
-            aria-label="Dismiss announcement"
-          >
-            <X />
-          </Button>
-        )}
-      </div>
+      {(item.action_url || (item.dismissible && onDismiss)) && (
+        <div className="flex shrink-0 items-center gap-1">
+          {item.action_url && (
+            <Button
+              asChild
+              size="xs"
+              className="max-w-44 rounded-full bg-zinc-950 px-2.5 text-[11px] font-medium text-white shadow-xs hover:bg-zinc-800 has-[>svg]:px-2.5 dark:bg-zinc-950 dark:text-white dark:hover:bg-zinc-800"
+            >
+              <a href={item.action_url}>
+                <span className="truncate">{item.action_label}</span>
+                <ArrowRight data-icon="inline-end" />
+              </a>
+            </Button>
+          )}
+          {item.dismissible && onDismiss && (
+            <Button
+              size="icon-xs"
+              variant="ghost"
+              className="text-zinc-950 hover:bg-zinc-950/10 hover:text-zinc-950 dark:hover:bg-zinc-950/15"
+              onClick={onDismiss}
+              aria-label="Dismiss announcement"
+            >
+              <X />
+            </Button>
+          )}
+        </div>
+      )}
     </Alert>
   )
 }

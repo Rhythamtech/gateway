@@ -930,8 +930,7 @@
   white-space: nowrap;
 }
 .announcement-ticker:hover .announcement-ticker-track,
-.announcement-ticker:focus-within .announcement-ticker-track,
-.announcement-ticker[data-paused="true"] .announcement-ticker-track {
+.announcement-ticker:focus-within .announcement-ticker-track {
   animation-play-state: paused;
 }
 @keyframes announcement-scroll {
