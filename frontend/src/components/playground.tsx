@@ -4,7 +4,6 @@ import * as React from "react"
 import {
   Check,
   ChevronsUpDown,
-  Code,
   Copy,
   Cpu,
   KeyRound,
@@ -68,6 +67,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { Input } from "@/components/ui/input"
+import { Textarea } from "@/components/ui/textarea"
 import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group"
 import {
@@ -128,6 +128,8 @@ export function PlaygroundContent({ user }: PlaygroundProps) {
   const [isGenerating, setIsGenerating] = React.useState(false)
   const abortControllerRef = React.useRef<AbortController | null>(null)
   const workspaceRef = React.useRef<HTMLDivElement | null>(null)
+  const workspaceBodyRef = React.useRef<HTMLDivElement | null>(null)
+  const [canShowCodePane, setCanShowCodePane] = React.useState(false)
   const [conversationKey, setConversationKey] = React.useState(0)
   const [inspectorOpen, setInspectorOpen] = React.useState(false)
   const detailsButtonRef = React.useRef<HTMLButtonElement | null>(null)
@@ -137,6 +139,7 @@ export function PlaygroundContent({ user }: PlaygroundProps) {
     const workspace = workspaceRef.current
     if (!workspace) return
     const measure = () => {
+      setCanShowCodePane((workspaceBodyRef.current?.clientWidth ?? 0) >= 1000)
       const viewport = window.visualViewport
       const bottom = viewport
         ? viewport.height + viewport.offsetTop
@@ -190,7 +193,9 @@ export function PlaygroundContent({ user }: PlaygroundProps) {
   const [maxTokens, setMaxTokens] = React.useState<number>(2048)
   const [topP, setTopP] = React.useState<number>(1.0)
   const [stream, setStream] = React.useState<boolean>(true)
-  const [assistantFormat, setAssistantFormat] = React.useState<"md" | "text">("md")
+  const [assistantFormat, setAssistantFormat] = React.useState<"md" | "text">(
+    "md"
+  )
 
   // Metrics state
   const [totalLatencyMs, setTotalLatencyMs] = React.useState<number | null>(
@@ -205,12 +210,21 @@ export function PlaygroundContent({ user }: PlaygroundProps) {
   React.useEffect(() => () => abortControllerRef.current?.abort(), [])
 
   // Code export & Inspector
-  const [codeDrawerOpen, setCodeDrawerOpen] = React.useState(false)
+  const [codeOpen, setCodeOpen] = React.useState(false)
+  const codeButtonRef = React.useRef<HTMLButtonElement>(null)
+  const settingsButtonRef = React.useRef<HTMLButtonElement>(null)
+  const codeTitleRef = React.useRef<HTMLHeadingElement>(null)
+  const exportAfterClose = React.useRef(false)
   const [codeLang, setCodeLang] = React.useState<
     "curl" | "python" | "typescript"
   >("curl")
-  const [exportDraft, setExportDraft] = React.useState(false)
+  const [exportDraft, setExportDraft] = React.useState(true)
   const [lastPayload, setLastPayload] = React.useState<ChatPayload | null>(null)
+  const showCodePane = codeOpen && canShowCodePane
+
+  React.useEffect(() => {
+    if (showCodePane) codeTitleRef.current?.focus()
+  }, [showCodePane])
   const retryHistoryRef = React.useRef<ChatMessage[]>([])
   const sendingRef = React.useRef(false)
   const runIdRef = React.useRef(0)
@@ -846,6 +860,20 @@ export function PlaygroundContent({ user }: PlaygroundProps) {
     )
   }
 
+  function handlePanelClose(
+    event: Event,
+    returnFocus: HTMLButtonElement | null
+  ) {
+    event.preventDefault()
+    if (exportAfterClose.current) {
+      exportAfterClose.current = false
+      setCodeOpen(true)
+      codeTitleRef.current?.focus()
+    } else {
+      returnFocus?.focus()
+    }
+  }
+
   const currentMessage = messages.at(-1)
   const runStatus =
     currentMessage?.role === "assistant"
@@ -862,8 +890,10 @@ export function PlaygroundContent({ user }: PlaygroundProps) {
     tokensPerSec,
     finishReason,
     onExport: () => {
+      // Before the first dispatch, this view shows the draft until a snapshot exists.
       setExportDraft(false)
-      setCodeDrawerOpen(true)
+      exportAfterClose.current = true
+      setInspectorOpen(false)
     },
   }
   const inspector = (
@@ -1117,6 +1147,82 @@ export function PlaygroundContent({ user }: PlaygroundProps) {
     </Popover>
   )
 
+  const showDraft = exportDraft || !lastPayload
+  const codeTitle = showDraft ? "Draft next request" : "Last dispatched request"
+  const codeSnippet = codeOpen ? getCodeSnippet() : ""
+  const codeControls = (
+    <div className="flex min-h-0 flex-1 flex-col gap-3 p-4">
+      <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2.5">
+        <ToggleGroup
+          type="single"
+          value={codeLang}
+          onValueChange={(value) => {
+            if (value) setCodeLang(value as typeof codeLang)
+          }}
+          aria-label="Code language"
+        >
+          <ToggleGroupItem value="curl" aria-label="cURL">
+            cURL
+          </ToggleGroupItem>
+          <ToggleGroupItem value="python" aria-label="Python">
+            Python
+          </ToggleGroupItem>
+          <ToggleGroupItem value="typescript" aria-label="JavaScript">
+            JavaScript
+          </ToggleGroupItem>
+        </ToggleGroup>
+
+        <Button
+          size="sm"
+          variant="outline"
+          className="h-8 gap-1.5 px-3 text-xs"
+          onClick={async () => {
+            try {
+              await navigator.clipboard.writeText(codeSnippet)
+              toast.success("Code copied to clipboard.")
+            } catch {
+              toast.error(
+                "Could not copy. Select the code and copy it manually."
+              )
+            }
+          }}
+        >
+          <Copy data-icon="inline-start" />
+          Copy code
+        </Button>
+      </div>
+
+      <div className="flex flex-wrap gap-2">
+        <Button
+          variant={showDraft ? "outline" : "secondary"}
+          size="sm"
+          disabled={!lastPayload}
+          aria-pressed={!showDraft}
+          onClick={() => setExportDraft(false)}
+        >
+          Last dispatched request
+        </Button>
+        <Button
+          variant={showDraft ? "secondary" : "outline"}
+          size="sm"
+          aria-pressed={showDraft}
+          onClick={() => setExportDraft(true)}
+        >
+          Draft next request
+        </Button>
+      </div>
+      <div className="flex min-h-0 flex-1 overflow-hidden rounded-lg border border-border/80 bg-muted/40">
+        <pre
+          tabIndex={0}
+          aria-label={`${codeLang} request code`}
+          className="min-h-0 w-full overflow-auto p-4 font-mono text-xs leading-relaxed whitespace-pre text-foreground select-all"
+        >
+          <code>{codeSnippet}</code>
+        </pre>
+      </div>
+    </div>
+  )
+
   return (
     <div
       ref={workspaceRef}
@@ -1128,84 +1234,124 @@ export function PlaygroundContent({ user }: PlaygroundProps) {
         keyConnected={Boolean(apiKey)}
         onKey={() => setKeyDrawerOpen(true)}
         onSettings={() => setParamsDrawerOpen(true)}
+        onCode={() => setCodeOpen((open) => !open)}
+        codeButtonRef={codeButtonRef}
+        settingsButtonRef={settingsButtonRef}
+        codeOpen={codeOpen}
         onNew={handleClearChat}
         canClear={Boolean(messages.length || inputPrompt)}
       />
-      <section
-        aria-label="Conversation workspace"
-        className="flex min-h-0 flex-1 flex-col"
-      >
-        <div className="relative flex min-h-0 flex-1 flex-col">
-          {messages.length ? (
-            <PlaygroundConversation
-              conversationId={conversationKey}
-              messages={messages}
-              modelId={activeModelId}
-              generating={isGenerating}
-              canRetry={Boolean(lastPayload)}
-              defaultFormat={assistantFormat}
-              onRetry={() => void handleSendMessage(undefined, true)}
-            />
-          ) : (
-            <PlaygroundEmptyState
-              hasKey={Boolean(apiKey)}
-              hasModel={Boolean(activeModelId)}
-              onConnect={() => setKeyDrawerOpen(true)}
-              onChooseModel={() => setModelPickerOpen(true)}
-              onPrompt={(prompt) => {
-                setInputPrompt(prompt)
-                textareaRef.current?.focus()
-              }}
-            />
+      <div ref={workspaceBodyRef} className="flex min-h-0 flex-1">
+        <section
+          aria-label="Conversation workspace"
+          className={cn(
+            "flex min-h-0 min-w-0 flex-1 flex-col",
+            showCodePane && "pr-4"
           )}
-        </div>
-        <div className="mx-auto w-full max-w-[840px] shrink-0 pt-2 pb-[max(.75rem,env(safe-area-inset-bottom))]">
-          <div className="mb-2 flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-muted-foreground">
-            <a
-              href="/dashboard/credits"
-              className="shrink-0 underline-offset-4 hover:underline"
-            >
-              Available credits{" "}
-              <span className="ml-1 text-foreground tabular-nums">
-                {creditBalance
-                  ? formatCredits(creditBalance.available_credits)
-                  : "Unavailable"}
+        >
+          <Field className="mx-auto w-full max-w-[840px] shrink-0 gap-1.5 pt-3 group-data-[compact=true]/workspace:pt-1.5">
+            <FieldLabel htmlFor="system-instructions">
+              System instructions
+              <span className="font-normal text-muted-foreground">
+                Optional
               </span>
-            </a>
-            <div className="flex min-w-0 items-center gap-2">
-              <span
-                role="status"
-                aria-live="polite"
-                title={runStatus}
-                className={cn(
-                  "max-w-40 truncate",
-                  currentMessage?.error && "text-destructive"
-                )}
-              >
-                {runStatus}
-              </span>
-              <Button
-                ref={detailsButtonRef}
-                variant="ghost"
-                size="sm"
-                aria-expanded={inspectorOpen}
-                onClick={() => setInspectorOpen(true)}
-              >
-                <PanelRight data-icon="inline-start" />
-                Run details
-              </Button>
-            </div>
+            </FieldLabel>
+            <Textarea
+              id="system-instructions"
+              rows={1}
+              value={systemPrompt}
+              onChange={(event) => setSystemPrompt(event.target.value)}
+              className="field-sizing-content max-h-24 min-h-9 resize-y overflow-y-auto"
+            />
+          </Field>
+          <div className="relative flex min-h-0 flex-1 flex-col">
+            {messages.length ? (
+              <PlaygroundConversation
+                conversationId={conversationKey}
+                messages={messages}
+                modelId={activeModelId}
+                generating={isGenerating}
+                canRetry={Boolean(lastPayload)}
+                defaultFormat={assistantFormat}
+                onRetry={() => void handleSendMessage(undefined, true)}
+              />
+            ) : (
+              <PlaygroundEmptyState
+                hasKey={Boolean(apiKey)}
+                hasModel={Boolean(activeModelId)}
+                onConnect={() => setKeyDrawerOpen(true)}
+                onChooseModel={() => setModelPickerOpen(true)}
+                onPrompt={(prompt) => {
+                  setInputPrompt(prompt)
+                  textareaRef.current?.focus()
+                }}
+              />
+            )}
           </div>
-          <PlaygroundComposer
-            ref={textareaRef}
-            value={inputPrompt}
-            onChange={setInputPrompt}
-            generating={isGenerating}
-            onSend={() => void handleSendMessage()}
-            onStop={handleStopGeneration}
-          />
-        </div>
-      </section>
+          <div className="mx-auto w-full max-w-[840px] shrink-0 pt-2 pb-[max(.75rem,env(safe-area-inset-bottom))]">
+            <div className="mb-2 flex min-w-0 flex-wrap items-center justify-between gap-x-4 gap-y-1 text-xs text-muted-foreground">
+              <a
+                href="/dashboard/credits"
+                className="shrink-0 underline-offset-4 hover:underline"
+              >
+                Available credits{" "}
+                <span className="ml-1 text-foreground tabular-nums">
+                  {creditBalance
+                    ? formatCredits(creditBalance.available_credits)
+                    : "Unavailable"}
+                </span>
+              </a>
+              <div className="flex min-w-0 items-center gap-2">
+                <span
+                  role="status"
+                  aria-live="polite"
+                  title={runStatus}
+                  className={cn(
+                    "max-w-40 truncate",
+                    currentMessage?.error && "text-destructive"
+                  )}
+                >
+                  {runStatus}
+                </span>
+                <Button
+                  ref={detailsButtonRef}
+                  variant="ghost"
+                  size="sm"
+                  aria-expanded={inspectorOpen}
+                  onClick={() => setInspectorOpen(true)}
+                >
+                  <PanelRight data-icon="inline-start" />
+                  Run details
+                </Button>
+              </div>
+            </div>
+            <PlaygroundComposer
+              ref={textareaRef}
+              value={inputPrompt}
+              onChange={setInputPrompt}
+              generating={isGenerating}
+              onSend={() => void handleSendMessage()}
+              onStop={handleStopGeneration}
+            />
+          </div>
+        </section>
+        {showCodePane && (
+          <aside
+            aria-labelledby="playground-code-title"
+            className="flex min-h-0 min-w-0 basis-2/5 flex-col border-l bg-muted/20"
+          >
+            <h2
+              ref={codeTitleRef}
+              id="playground-code-title"
+              tabIndex={-1}
+              className="shrink-0 border-b px-4 py-3 text-sm font-semibold focus:outline-none"
+            >
+              {codeTitle}
+            </h2>
+            {codeControls}
+          </aside>
+        )}
+      </div>
 
       <Sheet open={inspectorOpen} onOpenChange={setInspectorOpen}>
         <SheetContent
@@ -1217,10 +1363,9 @@ export function PlaygroundContent({ user }: PlaygroundProps) {
               ? "h-[85dvh] max-h-[calc(100dvh-1rem)] rounded-t-xl"
               : "w-full sm:max-w-md"
           )}
-          onCloseAutoFocus={(event) => {
-            event.preventDefault()
-            detailsButtonRef.current?.focus()
-          }}
+          onCloseAutoFocus={(event) =>
+            handlePanelClose(event, detailsButtonRef.current)
+          }
         >
           <SheetHeader className="shrink-0 flex-row items-center justify-between border-b p-4">
             <div>
@@ -1247,8 +1392,9 @@ export function PlaygroundContent({ user }: PlaygroundProps) {
       <PlaygroundSettings
         open={paramsDrawerOpen}
         onOpenChange={setParamsDrawerOpen}
-        systemPrompt={systemPrompt}
-        onSystemPromptChange={setSystemPrompt}
+        onCloseAutoFocus={(event) =>
+          handlePanelClose(event, settingsButtonRef.current)
+        }
         temperature={temperature}
         onTemperatureChange={setTemperature}
         maxTokens={maxTokens}
@@ -1261,7 +1407,8 @@ export function PlaygroundContent({ user }: PlaygroundProps) {
         onAssistantFormatChange={setAssistantFormat}
         onExport={() => {
           setExportDraft(true)
-          setCodeDrawerOpen(true)
+          exportAfterClose.current = true
+          setParamsDrawerOpen(false)
         }}
       />
 
@@ -1336,105 +1483,22 @@ export function PlaygroundContent({ user }: PlaygroundProps) {
         </DialogContent>
       </Dialog>
 
-      {/* Pop Dialog: Code Snippet Export (Well structured, no overflow, no overlap) */}
-      <Dialog open={codeDrawerOpen} onOpenChange={setCodeDrawerOpen}>
-        <DialogContent className="max-h-[calc(100dvh-2rem)] gap-5 overflow-y-auto p-0 sm:max-w-3xl">
-          <DialogHeader className="px-5 pt-5 pr-12">
-            <DialogTitle className="flex items-center gap-2 text-sm sm:text-base">
-              <Code className="size-4 text-primary" />
-              <span>
-                {exportDraft || !lastPayload
-                  ? "Draft next request"
-                  : "Last dispatched request"}
-              </span>
-            </DialogTitle>
+      <Dialog open={codeOpen && !canShowCodePane} onOpenChange={setCodeOpen}>
+        <DialogContent
+          className="h-[min(38rem,calc(100dvh-2rem))] w-[calc(100%-2rem)] max-w-3xl overflow-hidden"
+          onCloseAutoFocus={(event) => {
+            event.preventDefault()
+            const target = codeTitleRef.current ?? codeButtonRef.current
+            target?.focus()
+          }}
+        >
+          <DialogHeader className="shrink-0 pr-12">
+            <DialogTitle>{codeTitle}</DialogTitle>
             <DialogDescription>
-              Export the exact last-dispatched payload or preview the next
-              draft. Shareable snippets use YOUR_API_KEY.
+              Shareable snippets use YOUR_API_KEY.
             </DialogDescription>
           </DialogHeader>
-
-          <div className="flex flex-col gap-3 p-5 pt-0">
-            {/* Toolbar: Language Tabs (Left) & Dedicated Copy Button (Right) */}
-            <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2.5">
-              <ToggleGroup
-                type="single"
-                value={codeLang}
-                onValueChange={(value) => {
-                  if (value) setCodeLang(value as typeof codeLang)
-                }}
-                aria-label="Code language"
-              >
-                <ToggleGroupItem value="curl" aria-label="cURL">
-                  cURL
-                </ToggleGroupItem>
-                <ToggleGroupItem value="python" aria-label="Python">
-                  Python
-                </ToggleGroupItem>
-                <ToggleGroupItem value="typescript" aria-label="JavaScript">
-                  JavaScript
-                </ToggleGroupItem>
-              </ToggleGroup>
-
-              <Button
-                size="sm"
-                variant="outline"
-                className="h-8 gap-1.5 px-3 text-xs"
-                onClick={async () => {
-                  try {
-                    await navigator.clipboard.writeText(getCodeSnippet())
-                    toast.success("Code copied to clipboard.")
-                  } catch {
-                    toast.error(
-                      "Could not copy. Select the code and copy it manually."
-                    )
-                  }
-                }}
-              >
-                <Copy data-icon="inline-start" />
-                Copy code
-              </Button>
-            </div>
-
-            <div className="flex flex-wrap gap-2">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={!lastPayload}
-                onClick={() => setExportDraft(false)}
-              >
-                Last dispatched request
-              </Button>
-              <Button
-                variant="outline"
-                size="sm"
-                onClick={() => setExportDraft(true)}
-              >
-                Draft next request
-              </Button>
-            </div>
-            {/* Well-Structured Code Container (Controlled overflow, no overlapping) */}
-            <div className="relative overflow-hidden rounded-lg border border-border/80 bg-muted/40">
-              <pre
-                tabIndex={0}
-                aria-label={`${codeLang} request code`}
-                className="max-h-[380px] min-h-[160px] overflow-x-auto overflow-y-auto p-4 font-mono text-xs leading-relaxed whitespace-pre text-foreground select-all"
-              >
-                <code>{getCodeSnippet()}</code>
-              </pre>
-            </div>
-          </div>
-
-          <DialogFooter className="flex items-center justify-between border-t bg-muted/15 p-3 sm:justify-between">
-            <span className="font-mono text-[11px] text-muted-foreground">
-              Endpoint: /v1/chat/completions
-            </span>
-            <DialogClose asChild>
-              <Button size="sm" variant="outline" className="h-8 text-xs">
-                Close
-              </Button>
-            </DialogClose>
-          </DialogFooter>
+          {codeControls}
         </DialogContent>
       </Dialog>
     </div>

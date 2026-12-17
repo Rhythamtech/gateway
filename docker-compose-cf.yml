@@ -1,10 +1,16 @@
-# Run with: docker compose -f docker-compose.yml -f docker-compose-cf.yml up -d --build
+# Set the Cloudflare published hostname's service URL to http://web:8080.
 services:
   cloudflared:
     container_name: gateway-cloudflared
     image: cloudflare/cloudflared:2026.3.0
-    command: tunnel --no-autoupdate --url http://web:8080
+    command: [tunnel, --no-autoupdate, run, --token-file, /run/secrets/cloudflared_token]
+    secrets:
+      - cloudflared_token
     depends_on:
       - web
     restart: unless-stopped
     init: true
+
+secrets:
+  cloudflared_token:
+    file: ./secrets/cloudflared_token

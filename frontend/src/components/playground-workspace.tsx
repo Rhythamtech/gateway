@@ -1,6 +1,7 @@
 import * as React from "react"
 import {
   ArrowUp,
+  Code,
   KeyRound,
   MoreHorizontal,
   Plus,
@@ -29,6 +30,10 @@ export function PlaygroundToolbar({
   keyConnected,
   onKey,
   onSettings,
+  onCode,
+  codeButtonRef,
+  settingsButtonRef,
+  codeOpen,
   onNew,
   canClear,
 }: {
@@ -36,22 +41,58 @@ export function PlaygroundToolbar({
   keyConnected: boolean
   onKey: () => void
   onSettings: () => void
+  onCode: () => void
+  codeButtonRef: React.Ref<HTMLButtonElement>
+  settingsButtonRef: React.Ref<HTMLButtonElement>
+  codeOpen: boolean
   onNew: () => void
   canClear: boolean
 }) {
   return (
     <header className="@container/toolbar flex shrink-0 items-center justify-between gap-2 border-b pb-3">
       <div className="min-w-0 flex-1">{modelPicker}</div>
-      <div className="hidden shrink-0 items-center gap-1 @min-[720px]/toolbar:flex">
-        <Button variant="ghost" size="sm" onClick={onKey}>
+      <div className="flex shrink-0 items-center gap-1">
+        <Button
+          ref={codeButtonRef}
+          variant="outline"
+          size="sm"
+          className="size-9 @min-[720px]/toolbar:w-auto"
+          aria-label={codeOpen ? "Hide code" : "Show code"}
+          aria-expanded={codeOpen}
+          onClick={onCode}
+        >
+          <Code />
+          <span className="hidden @min-[720px]/toolbar:inline">
+            {codeOpen ? "Hide code" : "Show code"}
+          </span>
+        </Button>
+        <Button
+          ref={settingsButtonRef}
+          variant="ghost"
+          size="sm"
+          className="size-9 @min-[720px]/toolbar:w-auto"
+          aria-label="Settings"
+          onClick={onSettings}
+        >
+          <SlidersHorizontal />
+          <span className="hidden @min-[720px]/toolbar:inline">Settings</span>
+        </Button>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="hidden @min-[720px]/toolbar:inline-flex"
+          onClick={onKey}
+        >
           <KeyRound data-icon="inline-start" />
           {keyConnected ? "Key connected" : "Connect key"}
         </Button>
-        <Button variant="ghost" size="sm" onClick={onSettings}>
-          <SlidersHorizontal data-icon="inline-start" />
-          Settings
-        </Button>
-        <Button variant="ghost" size="sm" onClick={onNew} disabled={!canClear}>
+        <Button
+          variant="ghost"
+          size="sm"
+          className="hidden @min-[720px]/toolbar:inline-flex"
+          onClick={onNew}
+          disabled={!canClear}
+        >
           <Plus data-icon="inline-start" />
           New conversation
         </Button>
@@ -68,10 +109,6 @@ export function PlaygroundToolbar({
               <DropdownMenuItem onSelect={onKey}>
                 <KeyRound />
                 {keyConnected ? "Manage connected key" : "Connect key"}
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={onSettings}>
-                <SlidersHorizontal />
-                Settings
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={onNew} disabled={!canClear}>
                 <Plus />
@@ -221,21 +258,23 @@ export function PlaygroundComposer({
             {generating ? (
               <InputGroupButton
                 variant="default"
-                size="icon-sm"
+                size="sm"
                 aria-label="Stop generation"
                 onClick={onStop}
               >
-                <Square />
+                <Square data-icon="inline-start" />
+                Stop
               </InputGroupButton>
             ) : (
               <InputGroupButton
                 type="submit"
                 variant="default"
-                size="icon-sm"
+                size="sm"
                 aria-label="Send message"
                 disabled={!value.trim()}
               >
-                <ArrowUp />
+                <ArrowUp data-icon="inline-start" />
+                Send
               </InputGroupButton>
             )}
           </InputGroupAddon>

@@ -164,22 +164,28 @@ the total below the provider's connection limit. `/health` is liveness and
 requests and inference cannot proceed safely. Update images deliberately and
 review application configuration and access controls before public deployment.
 
-### Temporary Cloudflare quick tunnel
+### Cloudflare Tunnel
 
-To share the same stack temporarily without a domain or Cloudflare account:
+Start the Docker stack and complete the first-user setup before publishing it.
+In the Cloudflare-managed tunnel, set the published hostname
+`beta.v1proxy.lol` to the HTTP service URL `http://web:8080`. Gateway sign-in
+and API keys handle authentication for the dashboard and SDK clients.
+
+Save the tunnel token in `secrets/cloudflared_token`. This file is ignored by
+Git and excluded from the Docker build context. Compose mounts it read-only
+for the connector. Restrict host access to the file and verify the container
+user (UID/GID 65532 in the pinned image) can read it. For example, on a
+rootful Linux deployment, the file can be owned by `root:65532` with mode
+`0440`. File permissions for Docker Desktop depend on its host file sharing.
 
 ```bash
-docker compose -f docker-compose.yml -f docker-compose-cf.yml up -d --build
+docker compose -f docker-compose.yml -f docker-compose-cf.yml up -d cloudflared
 docker compose -f docker-compose.yml -f docker-compose-cf.yml logs cloudflared
 ```
 
-Open the `https://...trycloudflare.com` URL in the logs. It changes when the
-quick tunnel is recreated and is publicly accessible to anyone who has it. The
-SDK base URL is `https://...trycloudflare.com/v1`. Stop the whole stack with
-`docker compose -f docker-compose.yml -f docker-compose-cf.yml down`.
-
-[Cloudflare quick tunnels](https://developers.cloudflare.com/tunnel/get-started/quick-tunnels/)
-are for testing, have no uptime guarantee, are limited to 200 concurrent
-requests, and do not support server-sent events, so streaming inference and the
-streaming playground cannot be used through them. For production, use a named
-Cloudflare Tunnel with a stable hostname or a TLS reverse proxy instead.
+Open <https://beta.v1proxy.lol/>. The SDK base URL is
+`https://beta.v1proxy.lol/v1`. After rotating the token in Cloudflare, replace
+the file and recreate the connector with
+`docker compose -f docker-compose.yml -f docker-compose-cf.yml up -d --no-deps --force-recreate cloudflared`.
+If the token was exposed, select **Also disconnect existing replicas** when
+[rotating it in Cloudflare](https://developers.cloudflare.com/tunnel/reference/tunnel-tokens/).
