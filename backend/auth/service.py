@@ -2,10 +2,15 @@ import idna
 import jwt
 from disposable_email_domains import blocklist
 from fastapi import HTTPException, status
-from sqlalchemy import text
+from sqlalchemy import text, update
 from sqlalchemy.orm import Session
 
-from backend.auth.dtos import RegisterRequest, SignupSettings, SignupSettingsUpdate
+from backend.auth.dtos import (
+    ChangePasswordRequest,
+    RegisterRequest,
+    SignupSettings,
+    SignupSettingsUpdate,
+)
 from backend.auth.models import User, UserRole
 from backend.core.security import (
     create_access_token,
@@ -45,7 +50,6 @@ def update_signup_settings(db: Session, data: SignupSettingsUpdate) -> SignupSet
 
 
 def _is_disposable_email(email: str) -> bool:
-    # EmailStr normalizes the address to Unicode. The blocklist uses ASCII domains.
     domain = email.rsplit("@", 1)[1]
     if not domain.isascii():
         domain = idna.encode(domain).decode("ascii")
@@ -103,6 +107,39 @@ def authenticate_user(db: Session, email: str, password: str) -> User:
         )
 
     return user
+
+
+def change_password(db: Session, user: User, data: ChangePasswordRequest) -> None:
+    current_password = data.current_password.get_secret_value()
+    new_password = data.new_password.get_secret_value()
+    if not verify_password(current_password, user.hashed_password):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Current password is incorrect.",
+        )
+    if current_password == new_password:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Choose a password different from your current password.",
+        )
+
+    new_hash = hash_password(new_password)
+    # Only replace the password that was verified, even if requests overlap.
+    result = db.execute(
+        update(User)
+        .where(
+            User.id == user.id,
+            User.hashed_password == user.hashed_password,
+            User.is_active.is_(True),
+        )
+        .values(hashed_password=new_hash)
+    )
+    if result.rowcount != 1:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Your account changed. Check your current password and try again.",
+        )
+    db.commit()
 
 
 def create_auth_tokens(user: User) -> dict:

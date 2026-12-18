@@ -31,7 +31,6 @@ logger = logging.getLogger(__name__)
 
 _TRACER_NAME = "backend.gateway"
 _REQUEST_SPAN = "gateway.request"
-# Semantic-convention style attributes for the LLM-call span.
 _LLM_CALL = "gateway.llm.call"
 
 _configured = False
@@ -60,8 +59,6 @@ def setup(app: Any = None) -> None:
         sampler=ALWAYS_OFF if settings.OTEL_SAMPLER == "always_off" else ALWAYS_ON,
     )
 
-    # Without an exporter endpoint spans stay in-process (useful for a local
-    # SDK with a custom processor only); a real collector needs the endpoint.
     if settings.OTLP_EXPORTER_ENDPOINT:
         provider.add_span_processor(
             BatchSpanProcessor(OTLPSpanExporter(endpoint=settings.OTLP_EXPORTER_ENDPOINT))
@@ -90,15 +87,12 @@ def shutdown() -> None:
     if shutdown_attr:
         try:
             shutdown_attr()
-        except Exception:  # telemetry shutdown must never break the app
+        except Exception:
             logger.exception("Failed to shut down OpenTelemetry tracer provider")
 
     _configured = False
 
 
-# ---------------------------------------------------------------------------
-# Request spans (middleware level)
-# ---------------------------------------------------------------------------
 
 
 def start_request_span(*, method: str, path: str, authenticated: bool) -> trace.Span | None:
@@ -139,9 +133,6 @@ def finish_request_span(
     span.end()
 
 
-# ---------------------------------------------------------------------------
-# LLM attempt spans (capture level)
-# ---------------------------------------------------------------------------
 
 
 def start_attempt_span(

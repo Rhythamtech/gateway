@@ -14,8 +14,6 @@ from typing import Any
 REDACTED = "[REDACTED]"
 TRUNCATED_SUFFIX = "...[TRUNCATED]"
 
-# Exact (lowercased) key names treated as secrets. Key names are compared
-# exactly to avoid over-redacting innocuous fields such as "keys".
 _SENSITIVE_KEYS = frozenset(
     {
         "authorization",
@@ -39,8 +37,6 @@ _SENSITIVE_KEYS = frozenset(
     }
 )
 
-# Large payloads are capped aggressively: they are stored once per message,
-# but a run-away prompt should not inflate trace storage unboundedly.
 MAX_BYTES = 65536
 _MAX_STRING_LENGTH = 4096
 _FALLBACK_STRING_LENGTH = 256
@@ -83,8 +79,6 @@ def _sanitize(
 def sanitize_request_payload(payload: Any) -> Any:
     """Return a redacted, size-capped copy of a request payload."""
 
-    # JSON representations never include non-serializable values; every input
-    # crosses the wire as JSON first, so dumping to check the size is safe.
     try:
         encoded = json.dumps(_sanitize(payload, string_limit=_MAX_STRING_LENGTH))
     except (TypeError, ValueError):

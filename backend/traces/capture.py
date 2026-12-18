@@ -40,7 +40,6 @@ from backend.traces.usage import (
 
 logger = logging.getLogger(__name__)
 
-# Provider timeout errors are recorded as the timeout attempt status.
 _TIMEOUT_ERROR_CODES = ("upstream_timeout", "request_timeout")
 
 
@@ -89,9 +88,6 @@ class CallCapture:
         self._call_trace_id: str | None = None
         self._last_payload: dict[str, Any] = {}
         self._stream_protocol: str | None = None
-        # Attempt references set by begin_attempt; failures that happen
-        # before any attempt row exists (planning/resolution errors) are
-        # recorded through the fallback path.
         self._gateway_model_id: str | None = None
         self._provider_model_id: str | None = None
         self._provider_id: str | None = None
@@ -106,10 +102,8 @@ class CallCapture:
     def start(cls, request: Any, payload: Any) -> "CallCapture":
         user_id = getattr(request.state, "api_key_owner_id", None)
         api_key_id = getattr(request.state, "api_key_id", None)
-        # Respect the key owner's saved preference before serializing payloads.
         tracing_on = bool(getattr(request.state, "tracing_enabled", False))
         request_json = serialize_request_payload(payload) if tracing_on else None
-        # Spans carry the key owner's own opt-out (see docs/tracing.md).
         spans_on = bool(getattr(request.state, "telemetry_enabled", False))
 
         capture = cls(
@@ -135,7 +129,6 @@ class CallCapture:
     def remaining_seconds(self) -> float:
         return self._deadline - time.monotonic()
 
-    # -- attempt lifecycle --------------------------------------------------
 
     def begin_attempt(
         self,
@@ -160,7 +153,6 @@ class CallCapture:
         self._upstream_model = candidate.upstream_model
         self._last_payload = payload
 
-        # Raises GatewayError for unknown/disabled provider configuration.
         provider = get_provider(candidate.provider_alias)
         if (
             provider.id != candidate.provider_id or provider.protocol != candidate.protocol
@@ -189,7 +181,7 @@ class CallCapture:
                         provider_model_id=self._provider_model_id,
                     )
                 )
-            except Exception:  # tracing must never break inference
+            except Exception:
                 self._call_trace_id = None
                 logger.exception("Failed to persist pending LLM attempt trace")
         self._span = (
@@ -238,12 +230,12 @@ class CallCapture:
                 usage=self._telemetry_usage(usage),
                 message_id=message_id,
             )
-        except Exception:  # telemetry must never break inference
+        except Exception:
             logger.exception("Failed to finalize LLM attempt span")
         self._span = None
 
         if not self.records_traces:
-            return  # nothing persistable for this context
+            return
 
         telemetry_usage = self._telemetry_usage(usage)
         call_trace_id = self._call_trace_id
@@ -283,8 +275,6 @@ class CallCapture:
                     finished_at=_utcnow(),
                 )
             else:
-                # Fallback for failures before any attempt row was created
-                # (routing or resolution errors): record the attempt directly.
                 self.message_trace_id = service.record_attempt(
                     user_id=self._user_id,
                     api_key_id=self._api_key_id,
@@ -307,10 +297,9 @@ class CallCapture:
                     created_at=_utcnow(),
                     finished_at=_utcnow(),
                 )
-        except Exception:  # tracing must never break inference
+        except Exception:
             logger.exception("Failed to persist LLM usage trace")
 
-    # -- recording ----------------------------------------------------------
 
     def success(
         self,
@@ -382,9 +371,6 @@ def start_capture(request: Any, payload: Any) -> CallCapture:
     return CallCapture.start(request, payload)
 
 
-# ---------------------------------------------------------------------------
-# Stream monitoring
-# ---------------------------------------------------------------------------
 
 
 def monitor_stream(

@@ -30,11 +30,6 @@ logger = logging.getLogger(__name__)
 
 _TRACKING_TABLE = "schema_migrations"
 
-# Versions run with foreign key enforcement disabled. Rebuild-based teardowns
-# (for example the wallet removal in 0012) require this: with FKs armed, a
-# DROP TABLE fires ON DELETE actions on referencing rows (SQLite simulates
-# dropping with an implicit DELETE), which would silently cascade-delete live
-# child rows such as model group members.
 _FOREIGN_KEYS_OFF_MIGRATIONS: set[str] = {
     "0012_remove_wallet_credit_schema",
     "0016_optional_model_token_ceiling",
@@ -118,7 +113,7 @@ def _migration_0003_llm_call_traces_accounting(connection: Connection) -> None:
 
     columns = _sqlite_columns(connection, "llm_call_traces")
     if not columns:
-        return  # no table yet: metadata handles the fresh schema
+        return
 
     create_sql = _sqlite_create_sql(connection, "llm_call_traces")
     up_to_date = _ACCOUNTING_COLUMNS <= columns and "'pending'" in create_sql
@@ -179,8 +174,6 @@ def _migration_0003_llm_call_traces_accounting(connection: Connection) -> None:
         )
     )
 
-    # Copy every column that exists in both schemas; absent future columns
-    # take their CREATE defaults (zero charges / NULL usage).
     shared = ", ".join(sorted(columns & _rebuild_columns()))
     connection.execute(
         text(
@@ -240,10 +233,9 @@ def _migration_0004_model_groups_pricing(connection: Connection) -> None:
 
     columns = _sqlite_columns(connection, "model_groups")
     if not columns:
-        return  # no table yet: metadata handles the fresh schema
+        return
 
     if "credit_multiplier_ppm" not in columns:
-        # 1x defaults keep pre-existing groups billing at base rate.
         connection.execute(
             text(
                 "ALTER TABLE model_groups ADD COLUMN credit_multiplier_ppm "
@@ -310,26 +302,19 @@ def _migration_0011_soft_capacity_accounting(connection: Connection) -> None:
 
 
 _WALLET_SCHEMA_TABLES = (
-    # Wallets, ledgers and reservations
     "user_wallets",
     "wallet_ledger_entries",
     "wallet_credit_ledger",
     "wallet_reservations",
-    # Budget pools
     "system_budget_accounts",
     "system_budget_ledger",
     "provider_budget_accounts",
     "provider_budget_ledger",
-    # Per-model rates
     "provider_model_rates",
     "provider_model_credit_rates",
-    # Provider capacity
     "provider_capacity_accounts",
     "provider_capacity_ledger",
-    # Billing retry queue
     "usage_billing_retries",
-    # Wallet-side daily billing aggregates (operational analytics live in the
-    # ``llm_*_usage_daily`` tables, which are NOT dropped here).
     "user_usage_daily",
     "api_key_usage_daily",
     "gateway_model_usage_daily",
@@ -464,9 +449,6 @@ def _migration_0012_remove_wallet_credit_schema(connection: Connection) -> None:
             )
         )
 
-        # Explicit column list keeps the copy to the operational analytics
-        # schema; billing columns vanish, and pre-rebuild layouts that lack a
-        # component column simply skip it.
         trace_copy_columns = (
             "id", "message_trace_id", "user_id", "api_key_id",
             "gateway_model_id", "provider_model_id",
@@ -667,7 +649,6 @@ def _migration_0018_user_admin_audit(connection: Connection) -> None:
 
 
 def _migration_0019_credit_coupons(connection: Connection) -> None:
-    # Freeze this schema here so future model edits cannot change migration 0019.
     connection.execute(text("""
         CREATE TABLE IF NOT EXISTS coupons (
             id VARCHAR(36) PRIMARY KEY,
@@ -907,9 +888,6 @@ def run_pending_migrations(engine: Engine) -> list[str]:
             logger.info("Applying schema migration %s", version)
 
             if version in _FOREIGN_KEYS_OFF_MIGRATIONS:
-                # FKs are toggled at checkout time (a PRAGMA inside a
-                # transaction would be a no-op), so guarded migrations run on
-                # their own connection while the guard is armed.
                 _foreign_keys_guard["off"] = True
                 guarded = engine.connect()
                 try:

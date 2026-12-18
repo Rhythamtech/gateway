@@ -11,16 +11,28 @@ import {
   validateSession,
   type CurrentUser,
 } from "@/lib/auth"
+import {
+  authRequestErrorMessage,
+  INVALID_EMAIL_MESSAGE,
+  isInvalidAuthEmail,
+  signInErrorMessage,
+} from "@/lib/auth-errors"
 import { APP_NAME } from "@/lib/site"
 import { Button } from "@/components/ui/button"
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
+import {
+  Field,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 
 export function SignupForm({
   className,
   ...props
 }: React.ComponentProps<"div">) {
-  const [error, setError] = React.useState<string | null>(null)
+  const [error, setError] = React.useState<React.ReactNode>(null)
+  const [emailError, setEmailError] = React.useState<string | null>(null)
   const [existingUser, setExistingUser] = React.useState<CurrentUser | null>(
     () => getCachedUser()
   )
@@ -41,9 +53,11 @@ export function SignupForm({
   async function handleSubmit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     setError(null)
+    setEmailError(null)
 
     const form = event.currentTarget
     const formData = new FormData(form)
+    const email = String(formData.get("email") ?? "")
     const password = String(formData.get("password") ?? "")
     const confirmPassword = String(formData.get("confirm-password") ?? "")
     if (password !== confirmPassword) {
@@ -53,7 +67,6 @@ export function SignupForm({
 
     setIsSubmitting(true)
     try {
-      const email = String(formData.get("email") ?? "")
       await register(email, password)
       try {
         await login(email, password)
@@ -64,11 +77,57 @@ export function SignupForm({
         form.reset()
       }
     } catch (requestError) {
-      setError(
-        requestError instanceof ApiError
-          ? requestError.message
-          : "Unable to create your account. Please try again."
-      )
+      if (
+        requestError instanceof ApiError &&
+        requestError.status === 400 &&
+        requestError.message ===
+          "Disposable email addresses are not allowed. Use a permanent email address."
+      ) {
+        if (new FormData(form).get("email") === email) {
+          setEmailError(
+            "Temporary email addresses aren’t accepted. Use a permanent personal or work email address."
+          )
+        }
+      } else if (isInvalidAuthEmail(requestError)) {
+        if (new FormData(form).get("email") === email) {
+          setEmailError(INVALID_EMAIL_MESSAGE)
+        }
+      } else if (
+        requestError instanceof ApiError &&
+        requestError.status === 409
+      ) {
+        setError(
+          <>
+            An account already uses this email address.{" "}
+            <a
+              href="/login"
+              className="font-medium underline underline-offset-4"
+            >
+              Sign in
+            </a>{" "}
+            instead.
+          </>
+        )
+      } else if (
+        requestError instanceof ApiError &&
+        requestError.status === 403 &&
+        requestError.message === "New signups are disabled. Please sign in."
+      ) {
+        setError(requestError.message)
+      } else if (
+        requestError instanceof ApiError &&
+        requestError.status === 422 &&
+        requestError.invalidBodyFields.includes("password")
+      ) {
+        setError("Use a password with 8 to 128 characters.")
+      } else {
+        setError(
+          authRequestErrorMessage(
+            requestError,
+            "Unable to create your account. Please try again."
+          )
+        )
+      }
     } finally {
       setIsSubmitting(false)
     }
@@ -83,11 +142,7 @@ export function SignupForm({
       setRetryCredentials(null)
       window.location.replace("/dashboard")
     } catch (requestError) {
-      setError(
-        requestError instanceof ApiError
-          ? requestError.message
-          : "Unable to sign in. Please try again."
-      )
+      setError(signInErrorMessage(requestError))
     } finally {
       setIsSubmitting(false)
     }
@@ -137,16 +192,22 @@ export function SignupForm({
       ) : null}
       <form onSubmit={handleSubmit}>
         <FieldGroup className="gap-6">
-          <Field>
+          <Field data-invalid={Boolean(emailError)}>
             <FieldLabel htmlFor="email">Email</FieldLabel>
             <Input
               id="email"
               name="email"
               autoComplete="email"
               type="email"
+              aria-invalid={Boolean(emailError)}
+              aria-describedby={emailError ? "signup-email-error" : undefined}
+              onChange={() => setEmailError(null)}
               className="h-10 bg-background"
               required
             />
+            {emailError && (
+              <FieldError id="signup-email-error">{emailError}</FieldError>
+            )}
           </Field>
           <Field>
             <FieldLabel htmlFor="password">Password</FieldLabel>

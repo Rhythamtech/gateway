@@ -75,7 +75,6 @@ async def lifespan(application: FastAPI):
 
         await asyncio.to_thread(initialize_sqlite)
 
-    # OpenTelemetry span recording (see docs/tracing.md).
     setup_telemetry(app)
 
     seeded = seed_providers_from_settings()
@@ -109,9 +108,6 @@ app = FastAPI(
     docs_url=None,
     redoc_url=None,
 )
-# Ordering note: the LAST-added middleware runs first (outermost). CORS is
-# outermost; APIKeyAuth runs next and TelemetryMiddleware runs after it, so
-# an authenticated /v1 request already carries telemetry_enabled state.
 app.add_middleware(TelemetryMiddleware)
 app.add_middleware(APIKeyAuthMiddleware)
 
@@ -145,18 +141,6 @@ app.include_router(announcements_router)
 app.include_router(support_router)
 
 
-# ---------------------------------------------------------------------------
-# Error shaping by request path
-#
-# Raises are always ``fastapi.HTTPException`` (+ ``status`` constants); this
-# composition root rebuilds each response body from ``exc.detail`` so the
-# wire contract is preserved:
-#
-# * ``/v1/*``        — OpenAI ``{"error": {"message", "type", "code"}}`` SDK
-#   clients parse; ``/v1/messages`` uses the Anthropic error envelope.
-# * ``/model-groups*`` — versioned ``{"error": {"code", "message", ...}}``.
-# * everything else  — FastAPI's default ``{"detail": ...}``.
-# ---------------------------------------------------------------------------
 
 _MODEL_GROUP_CODES = {
     400: "BAD_REQUEST",
@@ -174,8 +158,6 @@ _OPENAI_CODES = {
     429: "rate_limit_exceeded",
 }
 
-# Fallbacks for /traces when a raise carries no code; all versioned raises in
-# the traces controller carry their own code.
 _TRACE_CODES = {
     400: "INVALID_REQUEST",
     401: "UNAUTHORIZED",
@@ -313,6 +295,18 @@ async def handle_validation_error(
     request: Request,
     error: RequestValidationError,
 ) -> JSONResponse:
+    if getattr(request.scope.get("route"), "path", None) == "/auth/change-password":
+        # Validation inputs can contain either password or the entire request body.
+        return JSONResponse(
+            status_code=422,
+            content={
+                "detail": [
+                    {key: item[key] for key in ("loc", "msg", "type")}
+                    for item in error.errors()
+                ]
+            },
+        )
+
     message = "; ".join(
         f"{'.'.join(str(part) for part in item.get('loc', ()))}: {item.get('msg', 'invalid value')}"
         for item in error.errors()
@@ -329,7 +323,6 @@ async def handle_validation_error(
         )
 
     if request.url.path.startswith("/provider"):
-        # Provider-management requests use 400 for malformed input.
         if "/accounts/sign-in/" in request.url.path:
             return JSONResponse(
                 status_code=status.HTTP_400_BAD_REQUEST,

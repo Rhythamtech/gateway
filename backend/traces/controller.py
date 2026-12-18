@@ -81,9 +81,6 @@ def update_log_retention(
     return {"log_retention": data.log_retention.value}
 
 
-# ---------------------------------------------------------------------------
-# Parameter helpers
-# ---------------------------------------------------------------------------
 
 
 def _error(status_code: int, code: str, message: str) -> HTTPException:
@@ -154,9 +151,6 @@ def _ensure_status(status_filter: str | None) -> str | None:
         ) from None
 
 
-# ---------------------------------------------------------------------------
-# Response shaping
-# ---------------------------------------------------------------------------
 
 
 def _decode_request_json(request_json: str | None) -> dict[str, Any] | None:
@@ -222,9 +216,6 @@ def _call_item(call: dict[str, Any]) -> CallTraceItem:
     )
 
 
-# ---------------------------------------------------------------------------
-# Message traces
-# ---------------------------------------------------------------------------
 
 
 @router.get("/messages", response_model=MessagesPage)
@@ -282,9 +273,6 @@ def get_message_trace(
     )
 
 
-# ---------------------------------------------------------------------------
-# Call traces
-# ---------------------------------------------------------------------------
 
 
 @router.get("/calls", response_model=CallsPage)
@@ -354,9 +342,6 @@ def get_call_trace(
     return _call_item(item)
 
 
-# ---------------------------------------------------------------------------
-# Usage analytics
-# ---------------------------------------------------------------------------
 
 
 def _usage_response(
@@ -448,15 +433,11 @@ def gateway_model_usage(
     from_date, to_date = _ensure_dates(from_param, to_param)
 
     if user.role == UserRole.SUPERUSER:
-        # Superusers see totals aggregated across every user.
         data = service.usage_for_subject(
             db, LLMGatewayModelUsageDaily, "gateway_model_id", group.id, from_date, to_date
         )
         defaults = service.usage_date_bounds(group.created_at)
     else:
-        # Regular users may only see model-level usage they generated; a
-        # model they never called returns zero totals, never other users'
-        # data.
         data = service.usage_for_user_gateway_model(db, user.id, group.id, from_date, to_date)
         defaults = service.usage_date_bounds(user.created_at)
 

@@ -1,6 +1,3 @@
-// Shared credit arithmetic, mirroring `docs/credits.md`: amounts are decimal
-// strings with at most six fractional digits and every calculation runs on
-// scaled integers (1 credit = 1,000,000 microcredits) — never floating point.
 
 const MICRO = 1_000_000n
 const TOKEN_SCALE = 1_000_000_000_000n
@@ -118,7 +115,6 @@ export function generateIdempotencyKey(): string {
     : `credit-${Date.now().toString(36)}-${Math.floor(Math.random() * 1e12).toString(36)}-${Math.floor(Math.random() * 1e12).toString(36)}`
 }
 
-/** Thousand-grouped exact display for a backend decimal string; over-contract inputs render unmodified rather than rounded. */
 export function formatCredits(raw: string): string {
   const value = raw.trim()
   if (!/^-?\d+(\.\d+)?$/.test(value)) return value
@@ -149,7 +145,6 @@ function roundHalfEven(numerator: bigint, denominator: bigint): bigint {
   return quotient % 2n === 0n ? quotient : quotient + 1n
 }
 
-/** `(input + output) ÷ tokens per credit`, half-even to six decimals — the backend's settlement arithmetic. */
 export function calculateChargePreview(
   inputTokens: number,
   outputTokens: number,
@@ -169,7 +164,6 @@ export function calculateChargePreview(
   return normalizeMicrocredits(roundHalfEven(tokens, rate))
 }
 
-/** The whole-allowance admission hold, rounded upward like the backend reservation. */
 export function calculateHoldPreview(
   maxRequestTokens: number,
   tokensPerCredit: string
@@ -210,7 +204,6 @@ const UNFINALIZED_STATUSES = [
   "needs_review",
 ]
 
-/** Unsettled statuses keep a zero charge as "Not finalized"; terminal zero is a real zero. */
 export function chargeDisplayedText(
   status: string,
   chargedCredits: string
@@ -221,7 +214,6 @@ export function chargeDisplayedText(
   return formatCredits(chargedCredits)
 }
 
-/** A 404 from a rate read means the model has no rate yet — a setup state, not a lookup failure. */
 export function isMissingRateError(error: unknown): boolean {
   return (
     typeof error === "object" &&
@@ -231,7 +223,6 @@ export function isMissingRateError(error: unknown): boolean {
   )
 }
 
-/** Token count formatting for tables and cards; preserves 0, distinct from null ("Not reported"). */
 export function formatTokenCount(count: number | null): string {
   if (count === null) return "Not reported"
   return count.toLocaleString("en-US")

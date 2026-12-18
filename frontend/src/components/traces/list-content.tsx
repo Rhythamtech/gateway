@@ -227,7 +227,7 @@ export function TracesContent({ user }: { user?: CurrentUser } = {}) {
   return (
     <PageContent>
       <div className="flex min-w-0 flex-col gap-6">
-        {/* Title & toolbar */}
+        {}
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div className="flex flex-wrap items-center gap-2">
             <h1 className="text-2xl font-bold tracking-tight text-foreground">
@@ -263,7 +263,7 @@ export function TracesContent({ user }: { user?: CurrentUser } = {}) {
           </div>
         ) : null}
 
-        {/* Traces container */}
+        {}
         <div className="w-full min-w-0 overflow-hidden rounded-xl border bg-card shadow-xs">
           <Tabs
             value={tab}
@@ -273,7 +273,7 @@ export function TracesContent({ user }: { user?: CurrentUser } = {}) {
             }}
             className="min-w-0 gap-0"
           >
-            {/* Tab header */}
+            {}
             <div className="flex flex-wrap items-center justify-between gap-3 border-b bg-muted/30 px-4 py-2.5">
               <TabsList
                 variant="line"
@@ -301,7 +301,7 @@ export function TracesContent({ user }: { user?: CurrentUser } = {}) {
               </span>
             </div>
 
-            {/* Outcomes strip */}
+            {}
             <div
               className="flex flex-wrap items-center gap-x-4 gap-y-2 border-b bg-muted/10 px-4 py-2.5"
               aria-label="Outcomes on the loaded page"
@@ -343,7 +343,7 @@ export function TracesContent({ user }: { user?: CurrentUser } = {}) {
               </p>
             </div>
 
-            {/* Filter toolbar */}
+            {}
             <div className="flex flex-wrap items-center justify-between gap-3 border-b px-4 py-3">
               <div className="flex min-w-0 flex-1 items-center gap-2 sm:max-w-sm">
                 <IconSearch
@@ -481,7 +481,7 @@ export function TracesContent({ user }: { user?: CurrentUser } = {}) {
               </Collapsible>
             ) : null}
 
-            {/* Table view */}
+            {}
             <TabsContent value={tab} className="mt-0" aria-busy={loading}>
               {error ? (
                 <TraceEmpty

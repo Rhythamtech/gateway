@@ -83,8 +83,6 @@ class AccountAdapter(Protocol):
     ) -> httpx.Response: ...
 
 
-# Register only adapters whose auth, inference and usage contracts have been
-# approved for this deployment. Test adapters are injected by tests.
 ADAPTERS: dict[LoginKind, AccountAdapter] = {}
 
 

@@ -119,9 +119,6 @@
   --sidebar-ring: oklch(0.556 0 0);
 }
 
-/* Endless Blue — Coinbase-derived institutional palette: white canvas,
-   ink text, soft-gray elevation bands, and a single #0052ff brand blue
-   that carries primary actions, rings, and the sidebar accent. */
 [data-theme-style="endless-blue"] {
   --radius: 1rem;
   --background: #ffffff;
@@ -157,8 +154,6 @@
   --sidebar-ring: #0052ff;
 }
 
-/* Dark mode composes with the style: the near-black editorial canvas
-   (#0a0b0d) with one-step-elevated surfaces (#16181c) for cards. */
 .dark[data-theme-style="endless-blue"] {
   --background: #0a0b0d;
   --foreground: #ffffff;
@@ -193,9 +188,6 @@
   --sidebar-ring: #0052ff;
 }
 
-/* Fresh Green — MongoDB-derived dual-mode palette: stark white canvas,
-   deep navy-teal ink (#001e2b), and the bright MongoDB green (#00ed64)
-   carrying every primary action with navy text on it. */
 [data-theme-style="fresh-green"] {
   --radius: 0.75rem;
   --background: #ffffff;
@@ -231,8 +223,6 @@
   --sidebar-ring: #00684a;
 }
 
-/* Dark mode composes with the style: the deep teal hero canvas (#001e2b)
-   with teal-tinted elevated surfaces for cards, per the dark-band identity. */
 .dark[data-theme-style="fresh-green"] {
   --background: #001e2b;
   --foreground: #ffffff;
@@ -267,10 +257,6 @@
   --sidebar-ring: #00ed64;
 }
 
-/* Ember — Cloudflare Workers-derived developer-platform palette: pure black
-   canvas, warm off-white ink (#FFFBF5), warm cream secondary text (#F0E3DE),
-   and a restrained #FF4801 orange reserved for primary actions, active
-   states, and rings. Dark mode is the brand-native mode. */
 [data-theme-style="ember"] {
   --radius: 0.75rem;
   --background: #fffbf5;
@@ -305,9 +291,6 @@
   --sidebar-ring: #ff4801;
 }
 
-/* Dark mode composes with the style and is the spec's native mode: pure
-   black canvas, #121212 card surfaces, #191817 elevation, dim hairlines
-   (#2A2927), and cream body text. */
 .dark[data-theme-style="ember"] {
   --background: #000000;
   --foreground: #fffbf5;
@@ -342,11 +325,6 @@
   --sidebar-ring: #ff4801;
 }
 
-/* DevLog — Terminal-inspired, dark-mode design system:
-   Navy-black foundation (#0F172A), elevated surface (#1E293B),
-   surface raised (#334155), phosphor green primary actions (#4ADE80),
-   amber warnings (#FBBF24), cyan info accents (#22D3EE), and phosphor
-   monitor glow. Rule 4: Never invert to light backgrounds. */
 [data-theme-style="devlog"],
 .dark[data-theme-style="devlog"] {
   color-scheme: dark;
@@ -397,7 +375,6 @@
   }
 }
 
-/* Dashboard-only data colors; leave shared application/chart tokens unchanged. */
 .dashboard-analytics {
   --analytics-volume: oklch(0.53 0.17 254);
   --analytics-tokens: oklch(0.49 0.1 181);
@@ -431,7 +408,6 @@
   --analytics-timeout: #f87171;
 }
 
-/* Keep toolbar layout in the shared stylesheet before lazy route code loads. */
 @layer components {
   .users-filter-toolbar {
     display: grid;
@@ -447,22 +423,8 @@
   }
 }
 
-/* ==== Theme-style fit & finish ==== */
 
-/* Shape and typographic signatures for the non-classic theme styles —
-   classic intentionally gets none of these. Unlayered so they win over
-   Tailwind's utility layer; both styles share pill geometry but scale
-   radius, control heights, weight, and elevation per spec:
-   - Endless Blue: 44px pill CTAs (button spec: 12×20 @ 44px; inputs 48px),
-     ≈24px cards, weight-400 editorial display with tight tracking,
-     flat hairline cards (single shadow tier unused at rest), circular
-     icon plates, tabular numerals with 1.5 body leading.
-   - Fresh Green: 40–44px pills with 14px/600 button labels (button-md),
-     44px inputs, 12px cards, weight-500 headings, 1.55 body leading.
-*/
 
-/* Pill geometry: every control is a full pill; badges follow the pill
-   badge spec, sidebar rows match. */
 :is(
     [data-theme-style="endless-blue"],
     [data-theme-style="fresh-green"],
@@ -478,13 +440,11 @@
   border-radius: 9999px;
 }
 
-/* Endless Blue icon plates are full circles (asset-glyph rule). */
 [data-theme-style="endless-blue"]
   :is([data-slot="avatar"], [data-slot="avatar-fallback"]) {
   border-radius: 9999px;
 }
 
-/* CTA stance — Endless Blue: 44px standard pills, 40px compact, inputs 48px. */
 [data-theme-style="endless-blue"]
   :is(
     [data-slot="button"][data-size="default"],
@@ -504,8 +464,6 @@
   height: 3rem;
 }
 
-/* CTA stance — Fresh Green: 40px standard pills with the 14px/600
-   button-md label, 44px pills for lg, inputs 44px. */
 [data-theme-style="fresh-green"]
   :is([data-slot="button"][data-size="default"], [data-slot="select-trigger"]) {
   height: 2.5rem;
@@ -524,7 +482,6 @@
   height: 2.75rem;
 }
 
-/* Cards: exact spec radii, flat hairline surfaces at rest. */
 [data-theme-style="endless-blue"] [data-slot="card"] {
   border-radius: var(--radius-xl);
   box-shadow: none;
@@ -535,15 +492,11 @@
   box-shadow: none;
 }
 
-/* Ember: 12px card containers per spec, strictly flat — no decorative
-   shadows, hairline separation only. Inputs keep the dim hairline border. */
 [data-theme-style="ember"] [data-slot="card"] {
   border-radius: var(--radius-lg);
   box-shadow: none;
 }
 
-/* Typography for Ember: Medium (500) headlines with tight tracking per the
-   hierarchy table, 400 body at 1.5 leading. */
 [data-theme-style="ember"] :is(h1, h2) {
   font-weight: 500;
   letter-spacing: -0.02em;
@@ -558,9 +511,6 @@
   line-height: 1.5;
 }
 
-/* Typography: display weight and tracking per spec; body leading set on
-   the canvas so running text and leading tighten to the doc rhythm.
-   Geist stays the family (documented substitute for both brand fonts). */
 [data-theme-style="endless-blue"] :is(h1, h2, h3) {
   font-weight: 400;
   letter-spacing: -0.02em;
@@ -580,10 +530,7 @@
   line-height: 1.55;
 }
 
-/* ==== DevLog fit & finish ==== */
 
-/* Sharp terminal geometry: DevLog strictly avoids rounded pills; buttons,
-   inputs, cards, badges, tabs, and menus use a tight 4px radius per spec Rule 9. */
 [data-theme-style="devlog"]
   :is(
     [data-slot="button"],
@@ -609,8 +556,6 @@
   border-radius: 9999px;
 }
 
-/* Typography: JetBrains Mono for display headings, code blocks, and badges.
-   Inter for body text and UI controls. */
 [data-theme-style="devlog"] :is(h1, h2, h3, h4, h5, h6) {
   font-family: "JetBrains Mono", "Fira Code", "Cascadia Code", monospace;
 }
@@ -651,7 +596,6 @@
   line-height: 1.65;
 }
 
-/* Code blocks: generous 24px padding, #1E293B surface, 6px radius */
 [data-theme-style="devlog"] pre {
   background-color: #1e293b !important;
   border: 1px solid #334155;
@@ -659,8 +603,6 @@
   padding: 1.5rem;
 }
 
-/* Cards: #1E293B base with #334155 border at rest, subtle green phosphor
-   glow on hover per shadow tier spec. */
 [data-theme-style="devlog"] [data-slot="card"] {
   background-color: #1e293b;
   border: 1px solid #334155;
@@ -676,7 +618,6 @@
   box-shadow: 0 0 8px rgba(74, 222, 128, 0.08);
 }
 
-/* Buttons: primary green with dark ink; secondary raised slate; subtle glow on hover */
 [data-theme-style="devlog"] [data-slot="button"][data-variant="default"] {
   background-color: #4ade80;
   color: #0f172a;
@@ -768,7 +709,6 @@
   cursor: not-allowed;
 }
 
-/* Inputs: 40px (2.5rem) height, navy-black base, green glow on focus */
 [data-theme-style="devlog"]
   :is([data-slot="input"], [data-slot="select-trigger"]) {
   height: 2.5rem;
@@ -789,7 +729,6 @@
   outline: none;
 }
 
-/* Visible phosphor green focus ring on interactive elements */
 [data-theme-style="devlog"]
   :is(
     button,
@@ -808,7 +747,6 @@
     0 0 12px rgba(74, 222, 128, 0.2);
 }
 
-/* Chips & Badges: JetBrains Mono uppercase with semi-transparent tints */
 [data-theme-style="devlog"] [data-slot="badge"] {
   font-family: "JetBrains Mono", monospace;
   font-size: 0.6875rem;
@@ -835,7 +773,6 @@
   border: 1px solid #334155;
 }
 
-/* Checkboxes */
 [data-theme-style="devlog"] [data-slot="checkbox"] {
   background-color: #0f172a;
   border: 1.5px solid #475569;
@@ -853,7 +790,6 @@
   color: #0f172a;
 }
 
-/* Tooltips */
 [data-theme-style="devlog"] [data-slot="tooltip-content"] {
   background-color: #f1f5f9;
   color: #0f172a;
@@ -863,7 +799,6 @@
   box-shadow: 0 0 12px rgba(74, 222, 128, 0.1);
 }
 
-/* Overlays, menus & popovers */
 [data-theme-style="devlog"]
   :is(
     [data-slot="dropdown-menu-content"],
@@ -879,7 +814,6 @@
     0 24px 48px rgba(0, 0, 0, 0.5);
 }
 
-/* Custom terminal scrollbars */
 [data-theme-style="devlog"] ::-webkit-scrollbar {
   width: 8px;
   height: 8px;
@@ -899,7 +833,6 @@
 }
 
 
-/* A seamless announcement lane; controls stay outside the moving content. */
 .announcement-ticker {
   width: 100%;
   container-type: inline-size;

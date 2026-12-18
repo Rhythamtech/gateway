@@ -52,7 +52,7 @@ def normalize_openai_usage(usage: dict) -> TokenUsage:
     return TokenUsage(
         uncached_input=uncached,
         cache_read=cached,
-        cache_write=None,  # OpenAI reports no cache writes
+        cache_write=None,
         output=completion,
     )
 

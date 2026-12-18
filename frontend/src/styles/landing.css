@@ -97,7 +97,6 @@ button {
   outline-color: #111111;
 }
 
-/* Background video */
 .bg {
   position: absolute;
   inset: 0;
@@ -106,7 +105,6 @@ button {
   background: #000000;
 }
 
-/* Keep text readable even when a frame of the decorative video is white. */
 .bg::after {
   content: "";
   position: absolute;
@@ -125,7 +123,6 @@ button {
   pointer-events: none;
 }
 
-/* Page shell */
 .page {
   position: relative;
   display: flex;
@@ -139,7 +136,6 @@ button {
   overflow: hidden;
 }
 
-/* Header */
 .site-header {
   position: relative;
   z-index: 1;
@@ -273,7 +269,6 @@ button {
   transform: translateY(-1px);
 }
 
-/* Mobile menu trigger */
 .burger {
   display: none;
   flex: 0 0 auto;
@@ -345,7 +340,6 @@ button {
   transform: translateY(-6.5px) rotate(-45deg);
 }
 
-/* Hero */
 .hero {
   position: relative;
   z-index: 1;
@@ -590,7 +584,6 @@ button {
   color: #ffffff;
 }
 
-/* Stats */
 .stats {
   position: relative;
   z-index: 1;
@@ -639,7 +632,6 @@ button {
   line-height: 1.2;
 }
 
-/* Mobile menu overlay */
 .menu-overlay {
   position: fixed;
   inset: 0;
@@ -759,7 +751,6 @@ button {
   display: none;
 }
 
-/* Shared entrance animations */
 .anim {
   opacity: 0;
   filter: blur(6px);
@@ -868,7 +859,6 @@ button {
   }
 }
 
-/* Tablet / mobile */
 @media (max-width: 720px) {
   .site-header {
     z-index: 2;

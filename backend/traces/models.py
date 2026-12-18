@@ -38,10 +38,8 @@ class LLMMessageTrace(Base):
         ForeignKey("users.id", ondelete="CASCADE"), nullable=False
     )
 
-    # Provider/client message identifier (for example "msg_123") when known.
     message_id: Mapped[str | None] = mapped_column(String(255), nullable=True)
 
-    # Sanitized request payload stored once and referenced by every call.
     request_json: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     created_at: Mapped[datetime] = mapped_column(
@@ -112,22 +110,16 @@ class LLMCallTrace(Base):
         ForeignKey("provider_models.id", ondelete="CASCADE"), nullable=True
     )
 
-    # Provider-reported token usage. ``input_tokens`` is the canonical total
-    # input (uncached + cache read + cache write) and ``cache_tokens`` is
-    # total cache traffic (read + write); analytics sum these columns.
     input_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
     output_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
     cache_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
-    # Normalized token components. ``input_tokens`` above is defined as the
-    # sum of the three input components; cache tokens are never counted twice.
     uncached_input_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
     cache_read_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
     cache_write_tokens: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     latency_ms: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
-    # pending: attempt opened before dispatch, awaiting its outcome.
     status: Mapped[str] = mapped_column(String(16), nullable=False)
     error_code: Mapped[str | None] = mapped_column(String(64), nullable=True)
     error_details: Mapped[dict | None] = mapped_column(JSON(none_as_null=True), nullable=True)

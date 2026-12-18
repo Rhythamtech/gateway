@@ -23,7 +23,6 @@ export function DashboardPageLoading({
   )
 }
 
-// Static, non-personalized HTML remains visible before the React island loads.
 export function DashboardLoading({
   label = "Loading dashboard…",
 }: {

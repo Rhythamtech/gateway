@@ -9,10 +9,6 @@ export type TraceDetailResult = {
   errorStatus?: number
 }
 
-/**
- * Loads a message trace by ID; re-runs whenever `tick` increments
- * (used as a manual "refresh" counter by the sheet and detail page).
- */
 export function useTraceDetail(
   traceId: string | null,
   tick = 0

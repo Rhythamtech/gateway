@@ -158,7 +158,6 @@ class AntigravityAdapter:
 
         self.client_factory = client_factory or default_client_factory
 
-    # -- OAuth ---------------------------------------------------------------
 
     def _quota_headers(self, access_token: str) -> dict[str, str]:
         return {
@@ -327,7 +326,6 @@ class AntigravityAdapter:
             context=context,
         )
 
-    # -- Catalog / usage -------------------------------------------------------
 
     def _models_url(self) -> str:
         return f"{settings.ANTIGRAVITY_API_BASE_URL.rstrip('/')}/v1internal:fetchAvailableModels"
@@ -401,7 +399,7 @@ class AntigravityAdapter:
                 if bucket.get("disabled") is True and is_weekly:
                     continue
                 remaining_fraction = 0.0 if bucket.get("disabled") is True else to_finite_number(bucket.get("remainingFraction"), float("nan"))
-                if remaining_fraction != remaining_fraction:  # NaN guard
+                if remaining_fraction != remaining_fraction:
                     continue
                 for pattern, weekly_name, session_name in _WEEKLY_GROUPS:
                     if not pattern.search(display):
@@ -481,7 +479,6 @@ class AntigravityAdapter:
         windows.extend(weekly)
         return windows
 
-    # -- Inference -------------------------------------------------------------
 
     def _build_envelope(self, credential: Credential, payload: dict, model: str) -> dict[str, Any]:
         project_id = (credential.context.get("project_id") or "").strip()

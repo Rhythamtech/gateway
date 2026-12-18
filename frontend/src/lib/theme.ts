@@ -26,9 +26,6 @@ export function getStoredTheme(): Theme {
   }
 }
 
-// Browser-chrome color behind the content; light canvas is always white and
-// dark canvas follows whichever theme style is active. Keep in sync with the
-// bootstrap script in main.astro.
 const DARK_CANVAS_META: Record<ThemeStyle, string> = {
   classic: "#0a0a0a",
   "endless-blue": "#0a0b0d",
@@ -78,8 +75,6 @@ export function applyTheme(theme: Theme, { persist = false } = {}) {
     try {
       window.localStorage.setItem(THEME_STORAGE_KEY, theme)
     } catch {
-      // Storage can be unavailable (private mode, disabled cookies); the theme
-      // still applies for the current page.
     }
   }
 
@@ -100,10 +95,6 @@ export type ThemeStyle =
 export const THEME_STYLE_STORAGE_KEY = "gateway-theme-style"
 export const THEME_STYLE_CHANGE_EVENT = "gateway-theme-style-change"
 
-// Append new styles here and they are available everywhere (validation,
-// defaulting, and the settings select) — no other list to maintain. Each
-// style needs matching token overrides in global.css plus a select item
-// and a value in the main.astro bootstrap allowlist.
 const THEME_STYLES: ThemeStyle[] = [
   "classic",
   "endless-blue",
@@ -148,7 +139,6 @@ export function applyThemeStyle(style: ThemeStyle, { persist = false } = {}) {
     try {
       window.localStorage.setItem(THEME_STYLE_STORAGE_KEY, style)
     } catch {
-      // Storage can be unavailable; the style still applies for this page.
     }
   }
 

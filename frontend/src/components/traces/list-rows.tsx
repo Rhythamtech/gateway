@@ -34,12 +34,12 @@ export function MessageRow({ item }: { item: MessageTraceItem }) {
       className="cursor-pointer transition-colors hover:bg-muted/50"
       onClick={() => window.location.assign(detailHref)}
     >
-      {/* 1. Time */}
+      {}
       <TableCell className="pl-4 font-mono text-xs whitespace-nowrap text-muted-foreground">
         {formatDateTime(item.created_at)}
       </TableCell>
 
-      {/* 2. Request ID */}
+      {}
       <TableCell className="font-mono text-xs whitespace-nowrap">
         <div className="flex items-center gap-1">
           <span title={displayId} className="font-medium text-foreground">
@@ -49,7 +49,7 @@ export function MessageRow({ item }: { item: MessageTraceItem }) {
         </div>
       </TableCell>
 
-      {/* 3. Model */}
+      {}
       <TableCell>
         <div className="flex max-w-[240px] flex-col">
           <span
@@ -69,17 +69,17 @@ export function MessageRow({ item }: { item: MessageTraceItem }) {
         </div>
       </TableCell>
 
-      {/* 4. Status */}
+      {}
       <TableCell>
         <TraceStatusBadge status={item.status} />
       </TableCell>
 
-      {/* 5. Latency */}
+      {}
       <TableCell className="text-right font-mono text-xs whitespace-nowrap tabular-nums">
         {formatMs(item.total_latency_ms)}
       </TableCell>
 
-      {/* 6. Tokens */}
+      {}
       <TableCell className="whitespace-nowrap">
         <div className="flex flex-col">
           <TokenPair input={item.input_tokens} output={item.output_tokens} />
@@ -91,7 +91,7 @@ export function MessageRow({ item }: { item: MessageTraceItem }) {
         </div>
       </TableCell>
 
-      {/* 7. Attempts */}
+      {}
       <TableCell className="whitespace-nowrap">
         <span className="text-xs font-medium tabular-nums">
           {item.call_count} {item.call_count === 1 ? "call" : "calls"}
@@ -112,7 +112,7 @@ export function MessageRow({ item }: { item: MessageTraceItem }) {
         </span>
       </TableCell>
 
-      {/* 8. Actions */}
+      {}
       <TableCell className="pr-4 text-right">
         <Button
           asChild

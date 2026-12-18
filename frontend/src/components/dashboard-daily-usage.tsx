@@ -21,7 +21,6 @@ const formatDate = (value: string) =>
     timeZone: "UTC",
   })
 
-/** Automatic, real daily breakdown for exactly the overview's applied scope. */
 export default function DashboardDailyUsage({
   daily,
   from,

@@ -141,9 +141,6 @@ export function ChartAreaInteractive() {
   const isMobile = useIsMobile()
   const [timeRange, setTimeRange] = React.useState("90d")
 
-  // Mobile-safe range derived from the viewport instead of written from an
-  // effect (react-hooks/set-state-in-effect): mobile always shows the last
-  // 7 days, and resizing back to desktop restores the user's choice.
   const effectiveRange = isMobile ? "7d" : timeRange
 
   const filteredData = chartData.filter((item) => {

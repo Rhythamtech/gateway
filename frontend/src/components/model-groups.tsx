@@ -94,8 +94,6 @@ export function StrategyBadge({ strategy }: { strategy: string }) {
   )
 }
 
-// Groups are listed for superusers; the page is superuser-gated before this
-// content renders, so no extra role checks happen here.
 export function ModelGroupsContent() {
   const [groups, setGroups] = React.useState<ModelGroup[] | null>(null)
   const [total, setTotal] = React.useState<number | null>(null)
@@ -110,7 +108,6 @@ export function ModelGroupsContent() {
   React.useEffect(() => {
     let cancelled = false
 
-    // One page of 100 covers the management view; more entries surface a hint.
     listModelGroups({ pageSize: 100 })
       .then((result) => {
         if (cancelled) return

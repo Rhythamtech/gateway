@@ -45,7 +45,6 @@ class Settings(BaseSettings):
     GOOGLE_IDENTITY_CLIENT_SECRET: str = Field(default="", repr=False)
     GOOGLE_IDENTITY_REDIRECT_URI: str = ""
 
-    # Provider-account OAuth adapters.
     CODEX_OAUTH_CLIENT_ID: str = "app_EMoamEEZ73f0CkXaXp7hrann"
     CODEX_OAUTH_AUTHORIZE_URL: str = "https://auth.openai.com/oauth/authorize"
     CODEX_OAUTH_TOKEN_URL: str = "https://auth.openai.com/oauth/token"
@@ -64,37 +63,22 @@ class Settings(BaseSettings):
     ANTIGRAVITY_ONBOARD_USER_URL: str = "https://cloudcode-pa.googleapis.com/v1internal:onboardUser"
     ANTIGRAVITY_API_BASE_URL: str = "https://daily-cloudcode-pa.googleapis.com"
 
-    # Provider management
-    # Fernet key used to encrypt provider credentials at rest. If unset, a key
-    # is derived from JWT_SECRET_KEY so development setups keep working. Set an
-    # explicit key (and keep it stable) in production.
     PROVIDER_ENCRYPTION_KEY: str = ""
-    # Timeout for provider management requests (model synchronization).
     PROVIDER_REQUEST_TIMEOUT: float = 15.0
-    # SSRF protection. Keep disabled in production. Enable only for local
-    # development against a provider running on a private network.
     PROVIDER_ALLOW_PRIVATE_NETWORKS: bool = False
-    # Maximum number of redirects followed while fetching provider models.
     PROVIDER_MAX_REDIRECTS: int = 3
-    # Maximum accepted upstream response size for model synchronization.
     PROVIDER_MAX_RESPONSE_BYTES: int = 5 * 1024 * 1024
 
-    # OpenTelemetry (operational observability). Disabled by default so local
-    # development runs with zero overhead. When enabled, request and LLM-call
-    # spans are emitted; with ``OTLP_EXPORTER_ENDPOINT`` left empty spans are
-    # created locally only — point it at a collector (e.g. Jaeger/Tempo) to
-    # export them. This is separate from the persisted user /traces data.
     TELEMETRY_ENABLED: bool = False
     OTLP_EXPORTER_ENDPOINT: str = ""
     OTEL_SERVICE_NAME: str = "llm-gateway"
-    # "always_on" or "always_off" sampler name from opentelemetry.sdk.trace.sampling.
     OTEL_SAMPLER: str = "always_on"
 
     model_config = SettingsConfigDict(
-        env_file=".env",           # Looks for '.env' in the current working directory
+        env_file=".env",
         env_file_encoding="utf-8",
         hide_input_in_errors=True,
-        extra="ignore"             # Ignores extra variables in .env not defined here
+        extra="ignore"
     )
 
 

@@ -1,4 +1,3 @@
-/** Keep post-login navigation on this origin, including URL-parser edge cases. */
 export function postLoginPath(
   requested: string | null,
   origin: string

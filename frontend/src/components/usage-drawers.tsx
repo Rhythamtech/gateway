@@ -49,7 +49,6 @@ export type UsageSubject =
 
 type UsageAnalyticsDrawerProps = {
   subject: UsageSubject
-  /** Shown when the viewer's totals aggregate beyond their own rows. */
   scopeNote?: string
   onClose: () => void
 }
@@ -80,8 +79,6 @@ function formatMs(value: number | null) {
   return `${hours}h ${minutes % 60}m`
 }
 
-// Inclusive date bounds (UTC) for a preset window; "all" omits both and lets
-// the backend apply its default window (subject creation through today).
 function resolveRange(range: RangeValue): UsageRange {
   if (range === "all") return {}
   const days = range === "7d" ? 7 : range === "30d" ? 30 : 90

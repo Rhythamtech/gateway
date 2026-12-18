@@ -47,10 +47,8 @@ class ProviderModel(Base):
         index=True,
     )
 
-    # Exact upstream identifier. Never rewritten.
     model_name: Mapped[str] = mapped_column(String(255), nullable=False)
 
-    # Public identifier: ``{provider.aliases}/{model_name}``.
     model_id: Mapped[str] = mapped_column(
         String(320),
         unique=True,

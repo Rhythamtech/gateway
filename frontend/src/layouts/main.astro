@@ -36,10 +36,6 @@ const { title = `${APP_NAME} — ${APP_TAGLINE}` } = Astro.props
             root.classList.toggle("dark", isDark)
             root.style.colorScheme = isDark ? "dark" : "light"
             root.dataset.theme = theme
-            // Absence of the attribute means the default "classic" style; only
-            // allowlist values are written so a stale key stays harmless.
-            // Keep the keys in sync with THEME_STYLES / DARK_CANVAS_META in
-            // lib/theme.ts.
             const darkCanvas = {
               classic: "#0a0a0a",
               "endless-blue": "#0a0b0d",
@@ -63,14 +59,9 @@ const { title = `${APP_NAME} — ${APP_TAGLINE}` } = Astro.props
                 )
               )
           } catch {
-            // Ignore unavailable storage; the default light theme still applies.
           }
         }
         apply()
-        // Astro's client router swaps in the server-rendered <html>, which
-        // has no dark class; re-apply the stored theme right after every
-        // swap so client-side navigation keeps the saved light/dark/system
-        // choice (this runs before the next paint, so there is no flash).
         document.addEventListener("astro:after-swap", apply)
       })()
     </script>

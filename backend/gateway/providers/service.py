@@ -62,9 +62,6 @@ class RuntimeProvider:
     kind: str = "api_key"
 
 
-# ---------------------------------------------------------------------------
-# Validation
-# ---------------------------------------------------------------------------
 
 
 def validate_name(value: str) -> str:
@@ -126,9 +123,6 @@ def build_model_id(alias: str, model_name: str) -> str:
     return f"{alias}/{model_name}"
 
 
-# ---------------------------------------------------------------------------
-# Runtime provider construction and routing
-# ---------------------------------------------------------------------------
 
 
 def build_runtime_provider(provider: Provider) -> RuntimeProvider:
@@ -278,9 +272,6 @@ def resolve_model(
             session.close()
 
 
-# ---------------------------------------------------------------------------
-# Provider management
-# ---------------------------------------------------------------------------
 
 
 def _utcnow() -> datetime:
@@ -501,8 +492,6 @@ def update_provider(
             old_alias = provider.aliases
             provider.aliases = alias
 
-            # Regenerate public model IDs in the same transaction as the alias
-            # change so no request can observe a stale prefix.
             models = (
                 db.query(ProviderModel)
                 .filter(ProviderModel.provider_id == provider.id)
@@ -530,8 +519,6 @@ def update_provider(
             provider.protocol = protocol
 
     if "api_key" in supplied and data.api_key is not None:
-        # An omitted field never overwrites the stored key. Sending an empty
-        # string explicitly clears it.
         provider.api_key = encrypt_secret(data.api_key)
         details["api_key"] = "cleared" if not data.api_key else "updated"
 
@@ -595,14 +582,12 @@ def delete_provider(
             409, "Provider has credit history or configured rates. Disable it instead."
         )
 
-    # Check and clean up provider models
     models = (
         db.query(ProviderModel).filter(ProviderModel.provider_id == provider.id).all()
     )
     model_ids = [m.id for m in models]
 
     if model_ids:
-        # Check if any model is actively used in model groups
         member = (
             db.query(ModelGroupMember)
             .filter(ModelGroupMember.provider_model_id.in_(model_ids))
@@ -624,7 +609,6 @@ def delete_provider(
                 detail=f"Provider model '{referenced_model}' is used in model group '{group_name}'. Remove it from the group first.",
             )
 
-        # Check if any model has historical call traces
         trace = (
             db.query(LLMCallTrace)
             .filter(LLMCallTrace.provider_model_id.in_(model_ids))
@@ -636,7 +620,6 @@ def delete_provider(
                 detail="Provider has historical call traces and cannot be deleted. Disable the provider instead.",
             )
 
-        # Delete provider models cleanly
         for model in models:
             db.delete(model)
         db.flush()
@@ -745,9 +728,6 @@ def seed_providers_from_settings() -> int:
         db.close()
 
 
-# ---------------------------------------------------------------------------
-# Gateway data plane
-# ---------------------------------------------------------------------------
 
 _client: httpx.AsyncClient | None = None
 

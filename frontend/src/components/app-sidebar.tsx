@@ -100,7 +100,6 @@ export function AppSidebar({
 }) {
   const { setOpenMobile } = useSidebar()
   React.useEffect(() => {
-    // Closing on click can remove a mobile link before Astro routes it.
     const closeMobileNavigation = () => setOpenMobile(false)
     document.addEventListener("astro:after-swap", closeMobileNavigation)
     return () =>

@@ -51,7 +51,6 @@ class User(Base):
         nullable=False,
     )
 
-    # Request tracing starts on for new accounts and can be disabled per user.
     tracing_enabled: Mapped[bool] = mapped_column(
         Boolean,
         default=True,
@@ -59,9 +58,6 @@ class User(Base):
         nullable=False,
     )
 
-    # OpenTelemetry (operational spans) is opt-in per user, and
-    # toggled by the user themselves. Controllers to provider calls produce
-    # spans only when this flag and the global TELEMETRY_ENABLED are both on.
     telemetry_enabled: Mapped[bool] = mapped_column(
         Boolean,
         default=False,

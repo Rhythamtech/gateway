@@ -71,7 +71,6 @@ function readProgress(key: string): Progress {
       }
     }
   } catch {
-    /* Setup still works when session storage is unavailable. */
   }
   return { selected: [], step: 0 }
 }
@@ -116,7 +115,6 @@ export function ProviderSetup({
     try {
       sessionStorage.setItem(storageKey, JSON.stringify(progress))
     } catch {
-      /* Optional session persistence. */
     }
   }, [progress, storageKey])
 
@@ -182,7 +180,6 @@ export function ProviderSetup({
 
   React.useEffect(() => {
     let cancelled = false
-    // Bound requests to avoid flooding the API for a large selection.
     async function load() {
       for (let offset = 0; offset < progress.selected.length; offset += 6) {
         await Promise.all(

@@ -221,7 +221,6 @@ export function ApiKeysContent({ user }: ApiKeysContentProps) {
       await navigator.clipboard.writeText(drawerState.secret)
       setCopied(true)
     } catch {
-      // Clipboard unavailable; the user can still select the secret manually.
     }
   }
 

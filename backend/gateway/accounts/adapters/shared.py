@@ -71,7 +71,6 @@ def parse_reset_time(value: Any) -> datetime | None:
         if ts <= 0:
             return None
         if ts < 1e12:
-            # Unix timestamps from provider APIs may be seconds or milliseconds.
             pass
         else:
             ts /= 1000.0

@@ -25,8 +25,6 @@ def _fernet() -> Fernet:
     if not material:
         raise CredentialError("No credential encryption key is configured")
 
-    # Derive a valid Fernet key from arbitrary configuration material. This
-    # keeps the setting easy to provide while still using a proper AEAD cipher.
     digest = hashlib.sha256(material.encode("utf-8")).digest()
     key = base64.urlsafe_b64encode(digest)
 
@@ -54,7 +52,6 @@ def decrypt_secret(value: str | None) -> str:
         return ""
 
     if not value.startswith(_PREFIX):
-        # Fail closed rather than treating an unexpected value as plaintext.
         raise CredentialError("Stored credential is not encrypted")
 
     token = value[len(_PREFIX):]

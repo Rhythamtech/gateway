@@ -51,7 +51,6 @@ class Provider(Base):
 
     name: Mapped[str] = mapped_column(String(255), nullable=False)
 
-    # Public prefix used when constructing model IDs: ``{aliases}/{model_name}``.
     aliases: Mapped[str] = mapped_column(
         String(64),
         unique=True,
@@ -61,10 +60,8 @@ class Provider(Base):
 
     base_url: Mapped[str] = mapped_column(Text, nullable=False)
 
-    # Ciphertext. Never exposed through API responses or logs.
     api_key: Mapped[str] = mapped_column(Text, nullable=False, default="")
 
-    # Encrypted canonical JSON object of custom headers, or NULL.
     custom_header: Mapped[str | None] = mapped_column(Text, nullable=True)
 
     protocol: Mapped[str] = mapped_column(

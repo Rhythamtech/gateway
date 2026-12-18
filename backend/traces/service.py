@@ -133,9 +133,6 @@ def normalize_status(status: str) -> str:
     return status
 
 
-# ---------------------------------------------------------------------------
-# Write side
-# ---------------------------------------------------------------------------
 
 
 def bump_daily_usage(
@@ -271,7 +268,6 @@ def record_attempt(
         )
         db.flush()
 
-        # Gateway model lookup rejections are request diagnostics only.
         targets = [] if error_code == "model_not_found" else aggregate_targets(
             user_id=user_id,
             api_key_id=api_key_id,
@@ -312,8 +308,6 @@ def aggregate_targets(
         targets.append((LLMAPIKeyUsageDaily, {"api_key_id": api_key_id}))
     if gateway_model_id:
         targets.append((LLMGatewayModelUsageDaily, {"gateway_model_id": gateway_model_id}))
-        # Per-user model slice so regular users can see model analytics
-        # scoped to their own attempts.
         targets.append(
             (
                 LLMUserModelUsageDaily,
@@ -425,7 +419,6 @@ def finish_pending_attempt(
             raise ValueError(f"Unknown call trace id: {call_trace_id}")
 
         if call.status != STATUS_PENDING:
-            # Already finalized: the recorded outcome stands.
             db.commit()
             return
 
@@ -449,7 +442,6 @@ def finish_pending_attempt(
             if existing_finished is None or as_utc(finished) > existing_finished:
                 message.finished_at = finished
 
-        # First finalize: fold this attempt into the daily aggregates.
         usage_date = utc_date_for(as_utc(call.created_at))
         for table, pk_columns in aggregate_targets(
             user_id=call.user_id,
@@ -522,7 +514,6 @@ def expire_pending_attempts() -> int:
                 key = (table_order.index(table), tuple(keys.items()), utc_date_for(as_utc(call.created_at)))
                 counts[key] = counts.get(key, 0) + 1
 
-        # Follow the same table lock order as single-attempt finalization.
         for (table_index, keys, usage_date), count in sorted(counts.items()):
             bump_daily_usage(
                 db, table_order[table_index], dict(keys), usage_date, STATUS_TIMEOUT,
@@ -531,13 +522,9 @@ def expire_pending_attempts() -> int:
         return len(calls)
 
 
-# ---------------------------------------------------------------------------
-# Read helpers
-# ---------------------------------------------------------------------------
 
 
 def _is_provider_attempt():
-    # The stored diagnostics row for a gateway 404 is kept on request detail.
     return LLMCallTrace.error_code.is_distinct_from("model_not_found")
 
 
@@ -587,8 +574,6 @@ def message_status_from_counts(
         return STATUS_FAILED
     if successful > 0:
         return STATUS_SUCCESS
-    # Attempts opened pre-dispatch but not yet finalized remain pending, so
-    # the message is still in flight.
     if successful + failed < call_count:
         return STATUS_PENDING
     if timeout > 0:
@@ -599,8 +584,6 @@ def message_status_from_counts(
 def message_row_from_aggregate(row: Any) -> dict[str, Any]:
     """Shape a joined aggregate row into the page/item response payload."""
 
-    # Unsuccessful attempts (failed or timed out) roll into failed_call_count,
-    # matching the daily-aggregate semantics.
     failed = int(row.failed_call_count or 0) + int(row.timeout_call_count or 0)
     timeout = int(row.timeout_call_count or 0)
     successful = int(row.successful_call_count or 0)
@@ -647,7 +630,6 @@ def list_message_rows(
     if user_id is not None:
         count_query = count_query.filter(LLMMessageTrace.user_id == user_id)
     total = count_query.scalar() or 0
-    # Newest requests first. Attempt ordering remains chronological in detail.
     query = (
         query.order_by(LLMMessageTrace.created_at.desc(), LLMMessageTrace.id.desc())
         .offset((page - 1) * page_size)
@@ -692,8 +674,6 @@ def _call_row_data(row: Any, *, include_error_details: bool = False) -> dict[str
         "user_id": call.user_id,
         "message_id": message.message_id if message is not None else None,
         "api_key_id": call.api_key_id,
-        # Every call inherits the sanitized request context stored once on
-        # its message trace (never re-serialized or duplicated per call).
         "request": message.request_json if message is not None else None,
         "gateway_model": (
             {"id": group.id, "model_id": group.model_id} if group is not None else None
@@ -767,7 +747,6 @@ def list_calls(
         query = query.filter(LLMCallTrace.created_at < ended)
 
     total = query.with_entities(func.count(LLMCallTrace.id)).scalar() or 0
-    # Newest provider calls first in the top-level list.
     rows = (
         query.order_by(LLMCallTrace.created_at.desc(), LLMCallTrace.id.desc())
         .offset((page - 1) * page_size)
@@ -782,9 +761,6 @@ def get_call(db: Session, call_id: str) -> dict[str, Any] | None:
     return _call_row_data(row, include_error_details=True) if row else None
 
 
-# ---------------------------------------------------------------------------
-# Daily aggregate analytics
-# ---------------------------------------------------------------------------
 
 
 def _filter_date_range(

@@ -1,7 +1,5 @@
-/** Chat-completions transport. UI snapshots are batched; wire parsing is lossless. */
 export type RunSnapshot = {
   content: string
-  /** Reasoning text explicitly returned by the provider, separate from the answer. */
   reasoning: string
   status: string
   raw: string
@@ -198,7 +196,6 @@ export async function readChatResponse(
           ? decoder.decode()
           : decoder.decode(value, { stream: true })
         let match: RegExpExecArray | null
-        // Keep trailing CR until the next read, so split CRLF is one delimiter.
         while ((match = /\r\n|\n|\r(?!$)/.exec(buffer)) && !terminal) {
           line(buffer.slice(0, match.index))
           buffer = buffer.slice(match.index + match[0].length)
@@ -241,7 +238,6 @@ export async function readChatResponse(
     if (timer !== undefined) clearTimeout(timer)
     signal.removeEventListener("abort", abort)
     if (reader) {
-      // DONE is terminal even when the server keeps the connection open.
       void reader.cancel().catch(() => {})
       reader.releaseLock()
     }

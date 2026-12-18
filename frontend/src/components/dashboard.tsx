@@ -63,8 +63,6 @@ export function Dashboard({
 }: {
   currentPath?: string
 }) {
-  // Astro persists this root. The URL also handles detail?id= changes where
-  // island props are identical and Astro has no reason to rerender the island.
   const routeKey = React.useSyncExternalStore(
     subscribeToRoute,
     getRouteSnapshot,
@@ -110,7 +108,6 @@ export function Dashboard({
       link.target === "_blank"
     )
       return
-    // Respect constrained connections; HTML prefetch has the same policy.
     const connection = (
       navigator as Navigator & {
         connection?: { saveData?: boolean; effectiveType?: string }
@@ -121,7 +118,6 @@ export function Dashboard({
     const next = getDashboardRoute(link.pathname.replace(/\/$/, ""))
     if (next && next !== route)
       void next.preload().catch(() => {
-        /* Render boundary handles a failed import if this route is opened. */
       })
   }
 

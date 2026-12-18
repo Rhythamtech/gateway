@@ -203,12 +203,10 @@ export function AnnouncementBanner({
                 )
               )
             } catch {
-              /* Browser storage may be disabled. */
             }
           }
         }
       } catch {
-        /* Announcements must not prevent using the application. */
       } finally {
         if (!stopped) timer = setTimeout(load, 60_000)
       }
@@ -241,7 +239,6 @@ export function AnnouncementBanner({
             JSON.stringify(next)
           )
         } catch {
-          /* Hide for this visit when storage is unavailable. */
         }
       }
       setError("")

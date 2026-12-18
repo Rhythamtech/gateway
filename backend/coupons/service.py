@@ -83,8 +83,6 @@ def redemption_response(db: Session, row: CouponRedemption) -> RedemptionRespons
 
 
 def redeem(data: RedeemCoupon, user_id: str) -> RedemptionResponse:
-    # Serialize the user's retries and each coupon's global limit checks.
-    # Check replay before current availability so a committed receipt stays retrievable.
     with SessionLocal.begin() as db:
         db.query(User).filter(User.id == user_id).with_for_update().one()
         previous = db.query(CouponRedemption).filter_by(user_id=user_id, idempotency_key=data.idempotency_key).first()

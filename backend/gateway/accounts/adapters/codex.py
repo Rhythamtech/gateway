@@ -121,7 +121,6 @@ class CodexAdapter:
 
         self.client_factory = client_factory or default_client_factory
 
-    # -- OAuth ---------------------------------------------------------------
 
     async def begin(self, state: str) -> Authorization:
         verifier = token_urlsafe(48)
@@ -212,7 +211,6 @@ class CodexAdapter:
             context=refreshed.context,
         )
 
-    # -- Catalog / usage -------------------------------------------------------
 
     def _auth_headers(self, credential: Credential) -> dict[str, str]:
         return {
@@ -290,7 +288,6 @@ class CodexAdapter:
         windows.extend(_quota_window(spark or {}, "Spark"))
         return windows
 
-    # -- Inference -------------------------------------------------------------
 
     def _raise_preinference(self, status: int, body: bytes, headers: httpx.Headers) -> None:
         text = body.decode("utf-8", errors="replace") if body else ""

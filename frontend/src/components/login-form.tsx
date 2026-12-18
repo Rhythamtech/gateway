@@ -2,7 +2,6 @@ import * as React from "react"
 import { cn } from "cn"
 
 import {
-  ApiError,
   clearAuthTokens,
   getCachedUser,
   hasAuthTokens,
@@ -10,10 +9,20 @@ import {
   validateSession,
   type CurrentUser,
 } from "@/lib/auth"
+import {
+  INVALID_EMAIL_MESSAGE,
+  isInvalidAuthEmail,
+  signInErrorMessage,
+} from "@/lib/auth-errors"
 import { APP_NAME } from "@/lib/site"
 import { postLoginPath } from "@/lib/navigation"
 import { Button } from "@/components/ui/button"
-import { Field, FieldGroup, FieldLabel } from "@/components/ui/field"
+import {
+  Field,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+} from "@/components/ui/field"
 import { Input } from "@/components/ui/input"
 
 export function LoginForm({
@@ -21,6 +30,7 @@ export function LoginForm({
   ...props
 }: React.ComponentProps<"div">) {
   const [error, setError] = React.useState<string | null>(null)
+  const [emailError, setEmailError] = React.useState<string | null>(null)
   const [isSubmitting, setIsSubmitting] = React.useState(false)
   const [existingUser, setExistingUser] = React.useState<CurrentUser | null>(
     () => getCachedUser()
@@ -37,9 +47,11 @@ export function LoginForm({
   async function handleSubmit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     setError(null)
+    setEmailError(null)
     setIsSubmitting(true)
 
-    const formData = new FormData(event.currentTarget)
+    const form = event.currentTarget
+    const formData = new FormData(form)
     const email = String(formData.get("email") ?? "")
     const password = String(formData.get("password") ?? "")
 
@@ -51,11 +63,13 @@ export function LoginForm({
       const nextPath = postLoginPath(requestedPath, window.location.origin)
       window.location.assign(nextPath)
     } catch (requestError) {
-      setError(
-        requestError instanceof ApiError
-          ? requestError.message
-          : "Unable to sign in. Please try again."
-      )
+      if (isInvalidAuthEmail(requestError)) {
+        if (new FormData(form).get("email") === email) {
+          setEmailError(INVALID_EMAIL_MESSAGE)
+        }
+      } else {
+        setError(signInErrorMessage(requestError))
+      }
       setIsSubmitting(false)
     }
   }
@@ -104,16 +118,22 @@ export function LoginForm({
       ) : null}
       <form onSubmit={handleSubmit}>
         <FieldGroup className="gap-6">
-          <Field>
+          <Field data-invalid={Boolean(emailError)}>
             <FieldLabel htmlFor="email">Email</FieldLabel>
             <Input
               id="email"
               name="email"
               autoComplete="email"
               type="email"
+              aria-invalid={Boolean(emailError)}
+              aria-describedby={emailError ? "login-email-error" : undefined}
+              onChange={() => setEmailError(null)}
               className="h-10 bg-background"
               required
             />
+            {emailError && (
+              <FieldError id="login-email-error">{emailError}</FieldError>
+            )}
           </Field>
           <Field>
             <FieldLabel htmlFor="password">Password</FieldLabel>

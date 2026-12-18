@@ -8,6 +8,7 @@ import {
   getCurrentUser,
   type CurrentUser,
 } from "@/lib/auth"
+import { authRequestErrorMessage } from "@/lib/auth-errors"
 import { Button } from "@/components/ui/button"
 import {
   Card,
@@ -30,9 +31,6 @@ export function AuthGate({
   validationKey,
   loadingFallback,
 }: AuthGateProps) {
-  // Seeded from the previous successful session check (see the cache helpers
-  // in lib/auth.ts) so route changes that remount this gate paint the page
-  // immediately. Revalidate on mount and each persisted dashboard route change.
   const [user, setUser] = React.useState<CurrentUser | null>(getCachedUser)
   const [error, setError] = React.useState<string | null>(null)
   const [retryCount, setRetryCount] = React.useState(0)
@@ -56,16 +54,13 @@ export function AuthGate({
           return
         }
 
-        // When a previously validated session is already on screen, transient
-        // refetch failures shouldn't blank the page; the next mount retries.
-        // Fresh visits still show the blocking error card, and the 401 expiry
-        // case above always redirects.
         if (getCachedUser()) return
 
         setError(
-          requestError instanceof Error
-            ? requestError.message
-            : "Unable to verify your session. Please try again."
+          authRequestErrorMessage(
+            requestError,
+            "Unable to verify your session. Please try again."
+          )
         )
       })
 

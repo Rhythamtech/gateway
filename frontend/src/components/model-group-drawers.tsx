@@ -40,13 +40,9 @@ import {
   SelectValue,
 } from "@/components/ui/select"
 
-// Mirrors the backend model_id validator: "{alias}/{model}" where the alias
-// part matches the provider alias rules and the model part has no whitespace.
 const GROUP_MODEL_ID_PATTERN = "^[A-Za-z0-9][A-Za-z0-9._-]*/\\S+$"
 const GROUP_MODEL_ID_REGEX = /^[A-Za-z0-9][A-Za-z0-9._-]*\/\S+$/
 
-// Drawers for model groups. All use the shared drawer chrome from the
-// provider drawers: pinned header, scrollable body, pinned footer.
 type ModelFormDrawerProps = {
   open: boolean
   group: ModelGroup | null
@@ -145,8 +141,6 @@ export function ModelGroupFormDrawer({
     if (!isEdit || !group || providers === null) return
     let cancelled = false
 
-    // Pre-adding existing members keeps them visible in the form; each row
-    // shows persisted weights and priorities so an edit ships a replacement.
     const preloadRows = group.members.map((member) => ({
       key: nextKey.current++,
       row: {
@@ -172,14 +166,12 @@ export function ModelGroupFormDrawer({
       })
       .catch(() => {
         if (cancelled) return
-        // Model names are still readable from the group response.
         setModelsByProvider({})
       })
 
     return () => {
       cancelled = true
     }
-    // Providers only gate the availability hint; group is stable per drawer.
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [providers, group?.id])
 
@@ -212,9 +204,6 @@ export function ModelGroupFormDrawer({
     )
   }
 
-  // Selecting a member's model also suggests the group's public model ID
-  // (which must be "{provider-alias}/{model}") until the user has typed
-  // something of their own.
   function chooseRowModel(
     key: number,
     providerId: string,
@@ -233,8 +222,6 @@ export function ModelGroupFormDrawer({
     setRow(key, { providerId, providerModelId: "" })
     if (!providerId) return
 
-    // Cache model lists per provider; keep any existing (good or empty)
-    // entry so a slower later request cannot clobber it.
     listProviderModels(providerId)
       .then((models) => {
         setModelsByProvider((existing) =>
@@ -289,9 +276,6 @@ export function ModelGroupFormDrawer({
       return
     }
 
-    // The backend rejects enabled groups without an eligible member: the
-    // model must be available and its provider enabled. Check up front so
-    // the message names the fix instead of surfacing a 422.
     if (enabled) {
       if (memberRows.length === 0) {
         setError(
@@ -785,7 +769,6 @@ type ModelGroupMemberFormDrawerProps = {
   open: boolean
   groupId: string
   initialModel?: ProviderModel
-  // Null while adding a member; set while editing an existing one.
   member: ModelGroupMember | null
   onClose: () => void
   onSaved: (group: ModelGroup) => void

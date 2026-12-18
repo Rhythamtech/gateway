@@ -87,7 +87,6 @@ class CallTraceItem(BaseModel):
     input_tokens: int | None
     output_tokens: int | None
     cache_tokens: int | None
-    # Normalized token components (detail granularity for the attempt).
     uncached_input_tokens: int | None
     cache_read_tokens: int | None
     cache_write_tokens: int | None
@@ -135,10 +134,6 @@ class HourlyCallActivity(BaseModel):
     failed_call_count: int
 
 
-# Daily credits charged per subject, from actual settled credit usage.
-# Decimal credit strings follow the credit-ledger contract (six fractional
-# digits); only days with charges appear, and ``cost`` is ``None`` for
-# subjects the ledger cannot attribute (per-gateway-model analytics).
 class DailyCostEntry(BaseModel):
     date: str
     charged_credits: str

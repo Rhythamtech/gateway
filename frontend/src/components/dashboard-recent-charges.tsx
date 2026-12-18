@@ -16,7 +16,6 @@ const timestamp = (value: string) => {
   return date ? formatTimestampInDeviceZone(date) : value
 }
 
-/** Latest personal ledger records; intentionally independent of analytics filters. */
 export default function DashboardRecentCharges({
   refreshTick,
 }: {

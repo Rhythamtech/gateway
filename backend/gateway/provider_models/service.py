@@ -83,8 +83,6 @@ def list_login_models(db: Session) -> list[tuple[ProviderModel, Provider]]:
     if not accounts_by_provider:
         return []
 
-    # Group identifiers take precedence during route resolution, including
-    # disabled groups that reserve a name.
     group_ids = set(db.scalars(select(ModelGroup.model_id)))
     return [
         (model, provider) for model, provider in list_available_models(db)
@@ -112,7 +110,6 @@ def list_provider_models(db: Session, provider_id: str) -> list[ProviderModelRes
 
 def _credits_per_million_tokens(rate: int) -> str:
     cost = Decimal(1_000_000 * MICROCREDITS) / rate
-    # Seven decimals keep even the smallest supported positive price visible.
     return format(cost, ".7f").rstrip("0").rstrip(".")
 
 
@@ -198,7 +195,6 @@ def _validate_redirect(current_url: str, next_url: str) -> None:
         or current.hostname != target.hostname
         or current_port != target_port
     ):
-        # Do not forward provider credentials to a different origin.
         raise HTTPException(
             status_code=status.HTTP_502_BAD_GATEWAY,
             detail="Provider redirected to a different origin",
@@ -259,7 +255,6 @@ def _extract_model_names(payload: Any) -> list[str]:
                 detail="Provider returned a model id that is too long",
             )
 
-        # Preserve the upstream identifier exactly. Only deduplicate entries.
         if model_name in seen:
             continue
 
@@ -355,8 +350,6 @@ def _persist_models(
 
     for attempt in range(2):
         try:
-            # Lock the provider row where supported so an alias update cannot
-            # race with model ID generation. SQLite serializes writers anyway.
             provider = (
                 db.query(Provider)
                 .filter(Provider.id == provider_id)
@@ -430,8 +423,6 @@ def _persist_models(
             db.rollback()
 
             if attempt == 0:
-                # A concurrent synchronization may have inserted the same
-                # (provider_id, model_name) row. Re-read and upsert again.
                 continue
 
             raise HTTPException(
@@ -481,6 +472,4 @@ async def sync_provider_models(
 
     model_names = await fetch_upstream_model_names(models_url, headers)
 
-    # No database writes happen until the upstream request and response have
-    # been fully validated, so failures leave existing availability untouched.
     return _persist_models(db, provider.id, model_names)

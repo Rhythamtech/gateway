@@ -67,7 +67,6 @@ def get_credit_balance(
 ) -> UserCredits | ProviderCredits | None:
     model = UserCredits if owner_type == "user" else ProviderCredits
     if create:
-        # Lock the parent even when the balance row does not yet exist.
         owner_model = User if owner_type == "user" else Provider
         db.query(owner_model).filter(owner_model.id == owner_id).with_for_update().one()
     balance = db.get(model, owner_id, with_for_update=lock or create)

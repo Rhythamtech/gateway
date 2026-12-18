@@ -96,7 +96,6 @@ type ModelChoice = {
 export function PlaygroundContent({ user }: PlaygroundProps) {
   const isSuperuser = user.role === "superuser"
 
-  // API Key management
   const [apiKey, setApiKey] = React.useState<string>(
     () => getPlaygroundApiKey() ?? ""
   )
@@ -104,7 +103,6 @@ export function PlaygroundContent({ user }: PlaygroundProps) {
   const [keyDrawerOpen, setKeyDrawerOpen] = React.useState(false)
   const [isGeneratingKey, setIsGeneratingKey] = React.useState(false)
 
-  // Models state
   const [models, setModels] = React.useState<ModelChoice[]>([])
   const [selectedModel, setSelectedModel] = React.useState<string>("")
   const [customModel, setCustomModel] = React.useState<string>("")
@@ -112,14 +110,12 @@ export function PlaygroundContent({ user }: PlaygroundProps) {
   const [isCustomMode, setIsCustomMode] = React.useState<boolean>(false)
   const [isLoadingModels, setIsLoadingModels] = React.useState(true)
 
-  // Model Picker Popover UX
   const [modelPickerOpen, setModelPickerOpen] = React.useState(false)
   const [modelSearchQuery, setModelSearchQuery] = React.useState("")
   const [categoryFilter, setCategoryFilter] = React.useState<
     "all" | "model-group" | "provider-model"
   >("all")
 
-  // Conversation state
   const [systemPrompt, setSystemPrompt] = React.useState(
     "You are a helpful, precise AI assistant connected via Gateway."
   )
@@ -180,7 +176,6 @@ export function PlaygroundContent({ user }: PlaygroundProps) {
   }, [])
   const textareaRef = React.useRef<HTMLTextAreaElement | null>(null)
 
-  // Auto-resize modern composer textarea
   React.useEffect(() => {
     if (textareaRef.current) {
       textareaRef.current.style.height = "auto"
@@ -188,7 +183,6 @@ export function PlaygroundContent({ user }: PlaygroundProps) {
     }
   }, [inputPrompt])
 
-  // Model parameters
   const [temperature, setTemperature] = React.useState<number>(0.7)
   const [maxTokens, setMaxTokens] = React.useState<number>(2048)
   const [topP, setTopP] = React.useState<number>(1.0)
@@ -197,7 +191,6 @@ export function PlaygroundContent({ user }: PlaygroundProps) {
     "md"
   )
 
-  // Metrics state
   const [totalLatencyMs, setTotalLatencyMs] = React.useState<number | null>(
     null
   )
@@ -209,7 +202,6 @@ export function PlaygroundContent({ user }: PlaygroundProps) {
 
   React.useEffect(() => () => abortControllerRef.current?.abort(), [])
 
-  // Code export & Inspector
   const [codeOpen, setCodeOpen] = React.useState(false)
   const codeButtonRef = React.useRef<HTMLButtonElement>(null)
   const settingsButtonRef = React.useRef<HTMLButtonElement>(null)
@@ -231,10 +223,8 @@ export function PlaygroundContent({ user }: PlaygroundProps) {
   const [lastRawRequest, setLastRawRequest] = React.useState<string>("")
   const [lastRawResponse, setLastRawResponse] = React.useState<string>("")
 
-  // Mobile parameters drawer toggle
   const [paramsDrawerOpen, setParamsDrawerOpen] = React.useState(false)
 
-  // Credit balance state and auto-refresh
   const [creditBalance, setCreditBalance] =
     React.useState<CreditBalance | null>(null)
   const lastCreditsFetchRef = React.useRef<number>(0)
@@ -245,7 +235,6 @@ export function PlaygroundContent({ user }: PlaygroundProps) {
       setCreditBalance(balance)
       lastCreditsFetchRef.current = Date.now()
     } catch {
-      // Backend is authoritative; balance loading failure must not disable inference
     }
   }, [])
 
@@ -259,7 +248,6 @@ export function PlaygroundContent({ user }: PlaygroundProps) {
         }
       })
       .catch(() => {
-        // Backend is authoritative; balance loading failure must not disable inference
       })
     return () => {
       cancelled = true
@@ -287,7 +275,6 @@ export function PlaygroundContent({ user }: PlaygroundProps) {
     }
   }, [fetchCredits])
 
-  // Load models on mount or when API key / role changes
   React.useEffect(() => {
     let cancelled = false
 
@@ -295,7 +282,6 @@ export function PlaygroundContent({ user }: PlaygroundProps) {
       setIsLoadingModels(true)
       const choices: ModelChoice[] = []
 
-      // 1. Fetch enabled Model Groups (Gateway models) for all authenticated users
       try {
         const groupList = await listModelGroups({
           isEnabled: true,
@@ -321,12 +307,9 @@ export function PlaygroundContent({ user }: PlaygroundProps) {
           }
         }
       } catch {
-        // continue
       }
 
-      // 2. Superusers can additionally test direct provider models
       if (isSuperuser) {
-        // Load providers & synced models for direct testing
         try {
           const providers = await listProviders()
           for (const p of providers.filter((p) => p.is_enabled)) {
@@ -344,15 +327,12 @@ export function PlaygroundContent({ user }: PlaygroundProps) {
                 })
               }
             } catch {
-              // skip failed provider
             }
           }
         } catch {
-          // ignore
         }
       }
 
-      // 3. Query /v1/models using API key (works for both user and superuser; only gateway models returned)
       if (apiKey) {
         try {
           const v1List = await listV1Models(apiKey)
@@ -369,7 +349,6 @@ export function PlaygroundContent({ user }: PlaygroundProps) {
             }
           }
         } catch {
-          // ignore
         }
       }
 
@@ -389,7 +368,6 @@ export function PlaygroundContent({ user }: PlaygroundProps) {
     }
   }, [apiKey, isSuperuser])
 
-  // 1-Click Key Generator
   async function handleCreatePlaygroundKey() {
     setIsGeneratingKey(true)
     try {
@@ -428,12 +406,10 @@ export function PlaygroundContent({ user }: PlaygroundProps) {
     toast.info("Playground API key disconnected.")
   }
 
-  // Active target model ID and label
   const activeModelId =
     selectedModel === "__custom__" ? customModel.trim() : selectedModel
   const activeModelChoice = models.find((m) => m.id === activeModelId)
 
-  // Filtered models for combobox popover
   const filteredModels = React.useMemo(() => {
     return models.filter((m) => {
       const matchesCategory =
@@ -457,7 +433,6 @@ export function PlaygroundContent({ user }: PlaygroundProps) {
     [models]
   )
 
-  // Send request to /v1/chat/completions
   async function handleSendMessage(promptText?: string, retry = false) {
     const textToSend = promptText ?? inputPrompt
     if ((!retry && !textToSend.trim()) || sendingRef.current) return
@@ -504,7 +479,6 @@ export function PlaygroundContent({ user }: PlaygroundProps) {
     setTokensPerSec(null)
     setFinishReason(null)
 
-    // Build chat payload
     const formattedMessages: ChatPayload["messages"] = []
     if (systemPrompt.trim()) {
       formattedMessages.push({ role: "system", content: systemPrompt.trim() })
@@ -578,7 +552,6 @@ export function PlaygroundContent({ user }: PlaygroundProps) {
             errCode = errData.error.code
           }
         } catch {
-          // ignore
         }
 
         if (response.status === 401) {
@@ -713,7 +686,6 @@ export function PlaygroundContent({ user }: PlaygroundProps) {
           accumulatedContent = snapshot.content
           accumulatedReasoning = snapshot.reasoning
           if (runId !== runIdRef.current) return
-          // Exclude the connected credential if an upstream response echoes it.
           setLastRawResponse(
             snapshot.raw.replaceAll(apiKey.trim(), "[REDACTED]")
           )
@@ -737,7 +709,6 @@ export function PlaygroundContent({ user }: PlaygroundProps) {
       const totalDuration = Math.round(performance.now() - startTime)
       setTotalLatencyMs(totalDuration)
       setFinishReason(result.finishReason ?? result.status)
-      // Provider output tokens / total request time, never event count.
       if (result.usage?.completionTokens != null && totalDuration > 0) {
         setTokensPerSec(
           Math.round(
@@ -834,7 +805,6 @@ export function PlaygroundContent({ user }: PlaygroundProps) {
     toast.info("Conversation cleared.")
   }
 
-  // Dynamic code snippets
   function getCodeSnippet(): string {
     const draft: ChatPayload = {
       model: activeModelId || "your-model-id",
@@ -890,7 +860,6 @@ export function PlaygroundContent({ user }: PlaygroundProps) {
     tokensPerSec,
     finishReason,
     onExport: () => {
-      // Before the first dispatch, this view shows the draft until a snapshot exists.
       setExportDraft(false)
       exportAfterClose.current = true
       setInspectorOpen(false)
@@ -961,7 +930,7 @@ export function PlaygroundContent({ user }: PlaygroundProps) {
         align="start"
         className="w-[min(380px,calc(100vw-2rem))] border-border p-0"
       >
-        {/* Search Bar */}
+        {}
         <div className="flex items-center border-b px-3 py-2">
           <Search className="mr-2 size-3.5 shrink-0 text-muted-foreground" />
           <Input
@@ -1015,7 +984,7 @@ export function PlaygroundContent({ user }: PlaygroundProps) {
           </ToggleGroup>
         ) : null}
 
-        {/* Models List */}
+        {}
         <div className="flex max-h-72 flex-col gap-0.5 overflow-y-auto p-1.5">
           {isLoadingModels ? (
             <div className="py-6 text-center text-xs text-muted-foreground">
@@ -1086,7 +1055,7 @@ export function PlaygroundContent({ user }: PlaygroundProps) {
           )}
         </div>
 
-        {/* Custom Model Route Entry (Superusers only) */}
+        {}
         {isSuperuser ? (
           <div className="border-t bg-muted/10 p-2">
             {isCustomMode ? (
@@ -1388,7 +1357,7 @@ export function PlaygroundContent({ user }: PlaygroundProps) {
         </SheetContent>
       </Sheet>
 
-      {/* Existing configuration and export controls remain independent of inference. */}
+      {}
       <PlaygroundSettings
         open={paramsDrawerOpen}
         onOpenChange={setParamsDrawerOpen}

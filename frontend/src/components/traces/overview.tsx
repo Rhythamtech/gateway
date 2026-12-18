@@ -136,7 +136,7 @@ export function TraceOverview({ trace }: { trace: MessageTraceDetail }) {
 
   return (
     <div className="flex flex-col gap-8">
-      {/* 1. Header: Status, Timestamp, Model Name, Primary IDs */}
+      {}
       <div className="flex flex-col gap-2">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <div className="flex items-center gap-3">
@@ -172,9 +172,9 @@ export function TraceOverview({ trace }: { trace: MessageTraceDetail }) {
         </div>
       </div>
 
-      {/* 2. Plain KPI Stat Strip */}
+      {}
       <div className="grid grid-cols-2 gap-6 border-y border-border py-4 sm:grid-cols-4">
-        {/* Latency */}
+        {}
         <div className="flex flex-col gap-1">
           <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
             <Clock className="size-3.5" />
@@ -188,7 +188,7 @@ export function TraceOverview({ trace }: { trace: MessageTraceDetail }) {
           </span>
         </div>
 
-        {/* Total Tokens */}
+        {}
         <div className="flex flex-col gap-1">
           <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
             <Cpu className="size-3.5" />
@@ -205,7 +205,7 @@ export function TraceOverview({ trace }: { trace: MessageTraceDetail }) {
           </span>
         </div>
 
-        {/* Provider attempts */}
+        {}
         <div className="flex flex-col gap-1">
           <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
             <Layers className="size-3.5" />
@@ -230,7 +230,7 @@ export function TraceOverview({ trace }: { trace: MessageTraceDetail }) {
           </span>
         </div>
 
-        {/* Cached Tokens */}
+        {}
         <div className="flex flex-col gap-1">
           <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
             <Archive className="size-3.5" />
@@ -247,7 +247,7 @@ export function TraceOverview({ trace }: { trace: MessageTraceDetail }) {
 
       {rejection ? <GatewayRejection call={rejection} /> : null}
 
-      {/* 3. Provider attempts */}
+      {}
       {attempts.length > 0 || !rejection ? (
         <section className="flex flex-col gap-4">
           <h2 className="text-base font-semibold text-foreground">
@@ -259,7 +259,7 @@ export function TraceOverview({ trace }: { trace: MessageTraceDetail }) {
 
       <Separator />
 
-      {/* 4. Trace metadata */}
+      {}
       <section className="flex flex-col gap-3">
         <h2 className="text-base font-semibold text-foreground">
           Trace metadata
@@ -269,7 +269,7 @@ export function TraceOverview({ trace }: { trace: MessageTraceDetail }) {
 
       <Separator />
 
-      {/* 5. Messages Section */}
+      {}
       <section className="flex flex-col gap-4">
         <div className="flex items-center justify-between">
           <h2 className="text-base font-semibold text-foreground">Messages</h2>
@@ -285,7 +285,7 @@ export function TraceOverview({ trace }: { trace: MessageTraceDetail }) {
 
       <Separator />
 
-      {/* 6. Raw JSON Payload Section */}
+      {}
       <section className="flex flex-col gap-3">
         <RequestBlock request={trace.request} />
       </section>

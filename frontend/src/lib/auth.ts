@@ -9,18 +9,13 @@ export type CurrentUser = {
   email: string
   role: "user" | "superuser"
   is_active: boolean
-  // Per-account request trace recording preference.
   tracing_enabled: boolean
-  // OpenTelemetry span opt-in (self-service).
   telemetry_enabled: boolean
 }
 
 type ErrorPayload = {
-  detail?: string | { msg?: string }[]
+  detail?: string | { msg?: string; loc?: (string | number)[] }[]
   message?: string
-  // Versioned envelope used by the /model-groups and /traces error contracts:
-  // {"error": {"code", "message", "details", "request_id"}} (backend/main.py
-  // _versioned_error). Read here so backend messages surface verbatim.
   error?: { message?: string }
 }
 
@@ -33,11 +28,17 @@ const PLAYGROUND_API_KEY = "gateway.playground_api_key"
 
 export class ApiError extends Error {
   readonly status: number
+  readonly invalidBodyFields: readonly string[]
 
-  constructor(message: string, status: number) {
+  constructor(
+    message: string,
+    status: number,
+    invalidBodyFields: readonly string[] = []
+  ) {
     super(message)
     this.name = "ApiError"
     this.status = status
+    this.invalidBodyFields = invalidBodyFields
   }
 }
 
@@ -50,7 +51,6 @@ export function clearAuthTokens() {
   if (typeof window === "undefined") return
   window.sessionStorage.removeItem(ACCESS_TOKEN_KEY)
   window.sessionStorage.removeItem(REFRESH_TOKEN_KEY)
-  // The cached user belongs to the token session.
   clearCachedUser()
   clearPlaygroundApiKey()
 }
@@ -70,10 +70,6 @@ export function clearPlaygroundApiKey() {
   window.sessionStorage.removeItem(PLAYGROUND_API_KEY)
 }
 
-// Last validated /users/me response, keyed to the token session. AuthGate
-// seeds its initial state from it so client-side navigation paints the page
-// instantly instead of flashing the session-check placeholder; the check is
-// still revalidated by every AuthGate mount.
 const USER_CACHE_KEY = "gateway.current_user"
 
 export function getCachedUser(): CurrentUser | null {
@@ -91,7 +87,6 @@ export function cacheUser(user: CurrentUser) {
   try {
     window.sessionStorage.setItem(USER_CACHE_KEY, JSON.stringify(user))
   } catch {
-    // Storage unavailable: only the instant paint is lost, not correctness.
   }
 }
 
@@ -131,10 +126,14 @@ export async function validateSession(): Promise<CurrentUser | null> {
 async function parseResponse<T>(response: Response): Promise<T> {
   if (!response.ok) {
     let message = `Request failed (${response.status})`
+    let invalidBodyFields: string[] = []
     try {
       const payload = (await response.json()) as ErrorPayload
       if (typeof payload.detail === "string") message = payload.detail
       else if (Array.isArray(payload.detail)) {
+        invalidBodyFields = payload.detail.flatMap(({ loc }) =>
+          loc?.[0] === "body" && typeof loc[1] === "string" ? [loc[1]] : []
+        )
         message =
           payload.detail
             .map((item) => item.msg)
@@ -143,9 +142,9 @@ async function parseResponse<T>(response: Response): Promise<T> {
       } else if (payload.error?.message) message = payload.error.message
       else if (payload.message) message = payload.message
     } catch {
-      // Keep the status-based message when the response has no JSON body.
+      // Keep the status-based message when the response has no readable error body.
     }
-    throw new ApiError(message, response.status)
+    throw new ApiError(message, response.status, invalidBodyFields)
   }
 
   if (response.status === 204) return undefined as T
@@ -191,8 +190,6 @@ async function authenticatedRequest<T>(
 
   const headers = new Headers(init.headers)
   headers.set("Authorization", `Bearer ${tokens?.accessToken}`)
-  // A string fetch body defaults to text/plain, which the API rejects with
-  // MALFORMED_INPUT; make application/json the implied content type.
   if (typeof init.body === "string" && !headers.has("Content-Type")) {
     headers.set("Content-Type", "application/json")
   }
@@ -229,6 +226,19 @@ export async function login(email: string, password: string): Promise<void> {
 
 export function getCurrentUser(): Promise<CurrentUser> {
   return authenticatedRequest<CurrentUser>("/users/me")
+}
+
+export function changePassword(
+  currentPassword: string,
+  newPassword: string
+): Promise<void> {
+  return authenticatedRequest<void>("/auth/change-password", {
+    method: "POST",
+    body: JSON.stringify({
+      current_password: currentPassword,
+      new_password: newPassword,
+    }),
+  })
 }
 
 export function signOut() {
@@ -673,11 +683,7 @@ export async function deleteModelGroupMember(
   )
 }
 
-// --- User management (superuser-only) ---
 
-// GET /users and PATCH /users/{user_id} return the same shape as /users/me;
-// the only supported update field is is_active (role changes are not mounted).
-// Deactivating a superuser is rejected by the backend with a 400.
 export function listUsers(): Promise<CurrentUser[]> {
   return authenticatedRequest<CurrentUser[]>("/users")
 }
@@ -693,8 +699,6 @@ export function updateUserActive(
   })
 }
 
-// PATCH /users/me/preferences is self-service for every signed-in user; it
-// updates the caller's OpenTelemetry and request tracing preferences.
 export function updateMyPreferences(
   input: boolean | { telemetryEnabled?: boolean; tracingEnabled?: boolean }
 ): Promise<CurrentUser> {
@@ -716,8 +720,6 @@ export function updateMyPreferences(
   })
 }
 
-// PATCH /users/{user_id} is superuser-only; tracing_enabled decides whether
-// that user's inference traffic is persisted to the /traces pages.
 export function updateUserTracing(
   userId: string,
   tracingEnabled: boolean
@@ -743,11 +745,7 @@ export function getUserAdminAudit(
   return authenticatedRequest<UserAdminAuditItem[]>(`/users/${userId}/audit`)
 }
 
-// --- LLM usage analytics (role scoping enforced by the backend) ---
 
-// Operational usage of actual gateway/provider attempts, including retries —
-// never billing numbers. Timestamps carry no fabricated figures: token counts
-// and average latency are null when the provider did not report them.
 export type UsageTotals = {
   call_count: number
   successful_call_count: number
@@ -773,10 +771,6 @@ export type DailyUsageEntry = {
 
 export type UsageSubjectType = "api_key" | "gateway_model" | "user"
 
-// Daily credits actually charged (settled credit usage), aggregated
-// read-side from the ledger. Decimal credit strings follow the credit
-// contract; cost is null for subjects the ledger cannot attribute
-// (per-gateway-model analytics).
 export type DailyCostEntry = {
   date: string
   charged_credits: string
@@ -805,8 +799,6 @@ export type UsageAnalytics = {
 }
 
 export type UsageRange = {
-  // Inclusive date bounds (YYYY-MM-DD). Omit both for the backend default
-  // window: the subject's creation date through today (UTC).
   from?: string
   to?: string
 }
@@ -827,7 +819,6 @@ export function updateLogRetention(
   })
 }
 
-// GET /traces/usage/api-keys/{key_id} — owner or superuser.
 export function getApiKeyUsage(
   keyId: string,
   range: UsageRange = {},
@@ -838,9 +829,6 @@ export function getApiKeyUsage(
   )
 }
 
-// GET /traces/usage/gateway-models/{model_id} — any authenticated user.
-// Regular users receive only their own usage for the model; superusers
-// receive totals across all users. Subject id is the model-group UUID.
 export function getGatewayModelUsage(
   modelId: string,
   range: UsageRange = {}
@@ -850,7 +838,6 @@ export function getGatewayModelUsage(
   )
 }
 
-// GET /traces/usage/users/{user_id} — superuser only.
 export function getUserUsage(
   userId: string,
   range: UsageRange = {},
@@ -861,7 +848,6 @@ export function getUserUsage(
   )
 }
 
-// GET /traces/usage/me — authenticated user's own account-wide usage.
 export function getMyUsage(
   range: UsageRange = {},
   includeHourly = false
@@ -880,12 +866,7 @@ function buildUsageRangeQuery(range: UsageRange, includeHourly = false) {
   return query ? `?${query}` : ""
 }
 
-// --- LLM traces (inspection is superuser-only) ---
 
-// Read-only, operational data: one row per inbound message/request, and one
-// row per actual gateway/provider attempt (retries included). Provider-reported
-// token figures are null when the provider did not report them, and request
-// payloads are stored sanitized (+ truncated at a size cap) by the backend.
 export type GatewayModelRef = {
   id: string | null
   model_id: string
@@ -923,8 +904,6 @@ export type MessageTraceDetail = MessageTraceItem & {
   calls: CallTraceItem[]
 }
 
-// One exact call record (shared by list, detail, and message's calls[]).
-// Tokens are provider-reported (null when unavailable).
 export type CallTraceItem = {
   id: string
   message_trace_id: string
@@ -972,8 +951,6 @@ export type CallsPage = {
   total: number
 }
 
-// Only the query filters the backend documents for GET /traces/calls; all are
-// optional. from/to are inclusive dates.
 export type CallTraceFilters = {
   user_id?: string
   request_id?: string
@@ -1040,7 +1017,6 @@ export function getCallTrace(callId: string): Promise<CallTraceItem> {
   return authenticatedRequest<CallTraceItem>(`/traces/calls/${callId}`)
 }
 
-// --- Usage credits (decimal-string amounts; arithmetic lives in lib/credits.ts) ---
 
 export type CreditBalance = {
   remaining_credits: string
@@ -1269,7 +1245,6 @@ export function resolveCreditUsage(
   )
 }
 
-// --- Inference & Models (V1 Gateway API) ---
 
 export type CatalogRateRange = { min: string; max: string }
 
@@ -1316,14 +1291,12 @@ export async function listV1Models(apiKey: string): Promise<GatewayModelList> {
       else if (err?.detail)
         message = typeof err.detail === "string" ? err.detail : message
     } catch {
-      // fallback
     }
     throw new ApiError(message, response.status)
   }
   return response.json() as Promise<GatewayModelList>
 }
 
-// --- Fixed-credit coupons ---
 export interface Coupon {
   id: string
   code: string

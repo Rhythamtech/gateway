@@ -95,7 +95,6 @@ class APIKeyAuthMiddleware(BaseHTTPMiddleware):
                 return _provider_error(
                     path, 429, "rate_limit_exceeded", "API key rate limit exceeded"
                 )
-            # Snapshot before commit; commit expires ORM attribute access.
             key_id, owner_id = key.id, key.owner_id
             tracing_enabled = bool(owner.tracing_enabled)
             telemetry_enabled = bool(owner.telemetry_enabled)

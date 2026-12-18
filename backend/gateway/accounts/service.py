@@ -406,7 +406,6 @@ def note_rejection(access: AccountAccess, rejection: AccountRejected) -> None:
         if account is None or account.generation != access.generation:
             return
         if rejection.reason == "authorization":
-            # Force the next admission to refresh, or ask the admin to reconnect.
             account.expires_at = now()
             return
         until = utc(rejection.retry_at) if rejection.retry_at else now() + timedelta(seconds=60)

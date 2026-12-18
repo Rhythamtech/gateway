@@ -29,8 +29,6 @@ class TelemetryMiddleware(BaseHTTPMiddleware):
         if request.url.path.startswith(f"{CALLBACK}/") or not service.spans_active():
             return await call_next(request)
 
-        # None for routes that never pass through API-key auth: operator
-        # traffic follows the global switch, not a user preference.
         opted = getattr(request.state, "telemetry_enabled", None)
 
         if opted is False:

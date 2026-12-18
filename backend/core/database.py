@@ -65,11 +65,6 @@ def _make_engine() -> Engine:
     )
 
 
-# Two connection pools over the same database file implement the WAL
-# concurrency model: readers run plain deferred transactions (readers never
-# block the writer), while every write transaction starts BEGIN IMMEDIATE
-# (the write lock is taken up front, so writes serialize cleanly instead of
-# deadlocking on deferred lock upgrade).
 engine = _make_engine()
 write_engine = _make_engine() if _database_url.startswith("sqlite") else engine
 
@@ -79,14 +74,10 @@ if _database_url.startswith("sqlite"):
     def _enable_sqlite_integrity(dbapi_connection, _connection_record) -> None:
         cursor = dbapi_connection.cursor()
         cursor.execute("PRAGMA foreign_keys=ON")
-        # Trace/aggregate writes happen on every inference call; a busy
-        # timeout lets concurrent requests serialize instead of failing fast.
         cursor.execute("PRAGMA busy_timeout=5000")
-        # WAL lets readers proceed while a writer holds the database lock.
         if not _is_memory:
             cursor.execute("PRAGMA journal_mode=WAL")
         cursor.close()
-        # Hand transaction control to SQLAlchemy (no implicit driver BEGIN).
         dbapi_connection.isolation_level = None
 
     @event.listens_for(engine, "connect")
@@ -99,8 +90,6 @@ if _database_url.startswith("sqlite"):
 
     @event.listens_for(write_engine, "begin")
     def _begin_immediate(conn) -> None:
-        # SQLAlchemy engine-level "begin" event: fires for every explicit and
-        # Session-managed transaction start (``conn`` is a Connection).
         conn.exec_driver_sql("BEGIN IMMEDIATE")
 
 
@@ -111,9 +100,6 @@ SessionLocal = sessionmaker(
     autoflush=False,
 )
 
-# Request-scoped sessions (auth, CRUD, analytics reads) never run BEGIN
-# IMMEDIATE: deferred transactions let concurrent requests read freely while
-# write transactions hold the single write lock.
 ReadSessionLocal = sessionmaker(
     bind=engine,
     autocommit=False,

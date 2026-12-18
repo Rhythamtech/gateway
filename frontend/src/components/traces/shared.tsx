@@ -76,7 +76,6 @@ export function CopyButton({
 }: {
   value: string
   label?: string
-  /** Render only the icon (label stays as the accessible name). */
   iconOnly?: boolean
 }) {
   const [copied, setCopied] = React.useState(false)

@@ -68,7 +68,7 @@ export function TubeNavbar({ current, inFlow = false }: TubeNavbarProps) {
       )}
     >
       <div className="flex h-12 items-center justify-between rounded-full border border-border/70 bg-background/80 px-3 shadow-xs backdrop-blur-md transition-colors sm:h-13 sm:px-4">
-        {/* Brand */}
+        {}
         <a
           href="/"
           className="flex items-center gap-2 pr-2 pl-1 text-sm font-semibold tracking-tight text-foreground transition-opacity hover:opacity-85"
@@ -82,7 +82,7 @@ export function TubeNavbar({ current, inFlow = false }: TubeNavbarProps) {
           <span className="font-semibold max-[360px]:hidden">{APP_NAME}</span>
         </a>
 
-        {/* Desktop Navigation Links */}
+        {}
         <nav
           className="hidden items-center gap-1 text-xs font-medium text-muted-foreground md:flex"
           aria-label="Public Navigation"
@@ -107,11 +107,11 @@ export function TubeNavbar({ current, inFlow = false }: TubeNavbarProps) {
           })}
         </nav>
 
-        {/* Right Actions */}
+        {}
         <div className="flex items-center gap-1.5 sm:gap-2">
           <ThemeToggle className="size-8 rounded-full" />
 
-          {/* Desktop Auth Button */}
+          {}
           {isAuth ? (
             <a
               href="/dashboard"
@@ -151,7 +151,7 @@ export function TubeNavbar({ current, inFlow = false }: TubeNavbarProps) {
             </div>
           )}
 
-          {/* Mobile Sheet Navigation */}
+          {}
           <div className="md:hidden">
             <Sheet open={isOpen} onOpenChange={setIsOpen}>
               <SheetTrigger asChild>

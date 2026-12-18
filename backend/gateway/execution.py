@@ -385,7 +385,6 @@ class CreditExecution:
                         finish_reason = choices[0].get("finish_reason")
                         finish_seen |= isinstance(finish_reason, str) and bool(finish_reason)
                     if finish_seen and raw_usage is not None:
-                        # A clean EOF needs a complete usage object at or after finish.
                         eof_usage = (
                             raw_usage
                             if isinstance(raw_usage, dict)
@@ -500,7 +499,6 @@ def estimate_input_tokens(payload: dict[str, Any], candidate: RouteCandidate) ->
         except (KeyError, OSError):
             pass
         else:
-            # Budget for message framing in addition to the serialized input.
             return 16 + len(encoding.encode_ordinary(serialized))
 
     return 16 + len(serialized.encode("utf-8", "surrogatepass"))

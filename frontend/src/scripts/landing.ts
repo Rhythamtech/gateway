@@ -316,12 +316,10 @@ const setUpAuthState = (): void => {
   heroSignoutBtn?.addEventListener("click", handleSignOut)
   mobileSignoutBtn?.addEventListener("click", handleSignOut)
 
-  // Synchronous pass: Paint active session immediately if tokens are stored
   if (hasAuthTokens()) {
     const cached = getCachedUser()
     applyAuthState(cached?.email || "")
 
-    // Asynchronous revalidation
     void validateSession().then((user) => {
       if (user) {
         applyAuthState(user.email)

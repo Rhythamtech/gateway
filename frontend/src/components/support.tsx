@@ -167,12 +167,10 @@ export function SupportDashboardContent({ user }: { user: CurrentUser }) {
   const [isLoading, setIsLoading] = React.useState(true)
   const [isRefreshing, setIsRefreshing] = React.useState(false)
 
-  // Filters
   const [statusFilter, setStatusFilter] = React.useState<string>("all")
   const [categoryFilter, setCategoryFilter] = React.useState<string>("all")
   const [searchQuery, setSearchQuery] = React.useState("")
 
-  // Active Ticket Drawer (View Thread)
   const [activeTicketId, setActiveTicketId] = React.useState<string | null>(
     () => new URLSearchParams(window.location.search).get("id")
   )
@@ -181,7 +179,6 @@ export function SupportDashboardContent({ user }: { user: CurrentUser }) {
   const [replyMessage, setReplyMessage] = React.useState("")
   const [isSendingReply, setIsSendingReply] = React.useState(false)
 
-  // Create Ticket Sheet
   const [isCreateOpen, setIsCreateOpen] = React.useState(false)
   const [createSubject, setCreateSubject] = React.useState("")
   const [createCategory, setCreateCategory] =
@@ -258,7 +255,6 @@ export function SupportDashboardContent({ user }: { user: CurrentUser }) {
     setActiveTicketId(ticketId)
   }
 
-  // Handle send message
   const handleSendMessage = async (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault()
     if (!activeTicketId || !replyMessage.trim()) return
@@ -292,7 +288,6 @@ export function SupportDashboardContent({ user }: { user: CurrentUser }) {
     }
   }
 
-  // Handle status update
   const handleStatusChange = async (newStatus: SupportStatus) => {
     if (!activeTicketId) return
     try {
@@ -309,7 +304,6 @@ export function SupportDashboardContent({ user }: { user: CurrentUser }) {
     }
   }
 
-  // Handle create ticket
   const handleCreateTicket = async (e: React.SubmitEvent<HTMLFormElement>) => {
     e.preventDefault()
     if (!createSubject.trim() || !createMessage.trim()) {
@@ -344,7 +338,7 @@ export function SupportDashboardContent({ user }: { user: CurrentUser }) {
 
   return (
     <div className="flex flex-col gap-6 p-6 lg:p-8">
-      {/* Header */}
+      {}
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
         <h1 className="text-2xl font-bold tracking-tight">Support tickets</h1>
         <div className="flex items-center gap-2">
@@ -366,7 +360,7 @@ export function SupportDashboardContent({ user }: { user: CurrentUser }) {
         </div>
       </div>
 
-      {/* Superuser KPI Stat Cards using shadcn Card */}
+      {}
       {isSuperuser && stats ? (
         <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
           <Card className="gap-2 p-4 shadow-xs">
@@ -424,9 +418,9 @@ export function SupportDashboardContent({ user }: { user: CurrentUser }) {
         </div>
       ) : null}
 
-      {/* Filter and Search Bar using shadcn Tabs and Select */}
+      {}
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        {/* Status Tabs */}
+        {}
         <Tabs
           value={statusFilter}
           onValueChange={setStatusFilter}
@@ -451,7 +445,7 @@ export function SupportDashboardContent({ user }: { user: CurrentUser }) {
           </TabsList>
         </Tabs>
 
-        {/* Category & Search Filter */}
+        {}
         <div className="flex items-center gap-2">
           <Select value={categoryFilter} onValueChange={setCategoryFilter}>
             <SelectTrigger size="sm" className="w-[170px] text-xs">
@@ -482,7 +476,7 @@ export function SupportDashboardContent({ user }: { user: CurrentUser }) {
         </div>
       </div>
 
-      {/* Tickets Table / List inside shadcn Card */}
+      {}
       <Card className="overflow-hidden p-0">
         <CardContent className="p-0">
           {isLoading ? (
@@ -597,7 +591,7 @@ export function SupportDashboardContent({ user }: { user: CurrentUser }) {
         </CardContent>
       </Card>
 
-      {/* Ticket Conversation Thread Sheet using shadcn Message, Bubble, Avatar */}
+      {}
       <Sheet
         open={Boolean(activeTicketId)}
         onOpenChange={(open) => !open && setActiveTicketId(null)}
@@ -618,7 +612,7 @@ export function SupportDashboardContent({ user }: { user: CurrentUser }) {
             </div>
           ) : (
             <>
-              {/* Drawer Header */}
+              {}
               <SheetHeader className="px-6 py-4">
                 <div className="flex items-start justify-between gap-4">
                   <div>
@@ -642,7 +636,7 @@ export function SupportDashboardContent({ user }: { user: CurrentUser }) {
                   </div>
                 </div>
 
-                {/* Status Actions using shadcn Select */}
+                {}
                 <div className="mt-3 flex items-center justify-between border-t pt-3">
                   <span className="text-xs font-medium text-muted-foreground">
                     Ticket Status:
@@ -686,7 +680,7 @@ export function SupportDashboardContent({ user }: { user: CurrentUser }) {
 
               <Separator />
 
-              {/* Message Thread Body using shadcn Message, Avatar, Bubble */}
+              {}
               <div className="flex-1 space-y-4 overflow-y-auto p-6">
                 <MessageGroup className="gap-4">
                   {ticketDetail.messages.map((m) => {
@@ -749,7 +743,7 @@ export function SupportDashboardContent({ user }: { user: CurrentUser }) {
 
               <Separator />
 
-              {/* Reply Box Footer */}
+              {}
               <div className="bg-muted/20 p-4">
                 <form onSubmit={handleSendMessage} className="space-y-3">
                   <Textarea
@@ -785,7 +779,7 @@ export function SupportDashboardContent({ user }: { user: CurrentUser }) {
         </SheetContent>
       </Sheet>
 
-      {/* Raise New Ticket Sheet using shadcn FieldGroup, Field, FieldLabel, Select, Input, Textarea */}
+      {}
       <Sheet open={isCreateOpen} onOpenChange={setIsCreateOpen}>
         <SheetContent
           side="right"

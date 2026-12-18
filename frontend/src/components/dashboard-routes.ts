@@ -8,7 +8,6 @@ function route(
   load: () => Promise<PageModule>,
   superuser = false
 ) {
-  // Link intent and React.lazy share the same import, including in-flight work.
   let promise: Promise<PageModule> | undefined
   const preload = () => (promise ??= load())
   return { path, title, superuser, preload, Component: lazy(preload) }

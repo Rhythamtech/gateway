@@ -130,7 +130,6 @@ function CopyableIdentifier({ value }: { value: string }) {
             await navigator.clipboard.writeText(value)
             setCopied(true)
           } catch {
-            // no-op if clipboard access fails
           }
         }}
       >

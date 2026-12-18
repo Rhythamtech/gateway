@@ -164,7 +164,6 @@ def list_tickets(
 
     users_map = {u.id: u.email for u in db.query(User).filter(User.id.in_(user_ids)).all()}
 
-    # Batch counts and latest messages
     counts_map = {}
     latest_msg_map = {}
     if ticket_ids:

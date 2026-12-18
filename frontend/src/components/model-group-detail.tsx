@@ -115,7 +115,6 @@ function RoutingPipelineVisualizer({ group }: { group: ModelGroup }) {
   }
 
   if (group.routing_strategy === "runtime_fallback") {
-    // Match the gateway order, including members with equal priority and weight.
     const sorted = [...members].sort((a, b) => {
       if (a.priority !== b.priority) return a.priority - b.priority
       return (
@@ -320,7 +319,6 @@ function RoutingPipelineVisualizer({ group }: { group: ModelGroup }) {
     )
   }
 
-  // round_robin
   return (
     <Card>
       <CardHeader className="pb-3">

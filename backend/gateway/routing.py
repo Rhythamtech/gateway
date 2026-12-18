@@ -39,7 +39,6 @@ from backend.gateway.providers.models import Provider
 from backend.gateway.providers.service import resolve_model
 from sqlalchemy.orm import Session
 
-# Process-local rotation counter for round-robin fairness across requests.
 _rotation = itertools.count()
 
 
@@ -74,7 +73,6 @@ def _sorted_members(
         (model, provider, member.weight, member.priority)
         for member, model, provider in rows
     ]
-    # Primary: ascending priority; secondary: descending weight; tertiary: model id.
     members.sort(key=lambda item: (item[3], -item[2], item[0].id))
     return members
 
@@ -108,7 +106,6 @@ def _order_by_strategy(
     if routing_strategy == "weighted_round_robin":
         return _weighted_order(eligible)
 
-    # Runtime Fallback uses deterministic priority ordering.
     return sorted(eligible, key=lambda item: (item[3], -item[2], item[0].id))
 
 
@@ -127,9 +124,8 @@ def _weighted_order(
     weights = [w for _, _, w, _ in eligible]
     total = sum(weights)
     if total == 0:
-        return eligible  # degenerate: treat as equal
+        return eligible
 
-    # Pick the primary candidate with probability proportional to weight.
     r = random.random() * total
     cumulative = 0.0
     primary_idx = 0
@@ -139,7 +135,6 @@ def _weighted_order(
             primary_idx = i
             break
 
-    # Remaining candidates in weight-descending order (fallback sequence).
     rest = eligible[:primary_idx] + eligible[primary_idx + 1:]
     rest.sort(key=lambda item: (-item[2], item[3], item[0].id))
     return [eligible[primary_idx]] + rest
@@ -186,7 +181,6 @@ def plan_with_db(db: Session, model: str) -> list[RouteCandidate]:
             raise model_not_found(model)
         return candidates
 
-    # Configuration-based routing: a single fixed candidate.
     provider_alias, upstream_model = resolve_model(model, db)
     row = db.query(Provider).filter(Provider.aliases == provider_alias).first()
     if row is None or not row.is_enabled or row.kind in IDENTITY_KINDS:

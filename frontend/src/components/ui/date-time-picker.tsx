@@ -147,7 +147,7 @@ export function DateTimePicker({
       </PopoverTrigger>
       <PopoverContent className="w-auto p-0" align="start">
         <div className="flex flex-col">
-          {/* Quick preset chips */}
+          {}
           <div className="flex flex-wrap items-center gap-1.5 border-b p-2">
             <span className="text-[11px] font-medium text-muted-foreground px-1">
               Presets:
@@ -171,7 +171,7 @@ export function DateTimePicker({
             ))}
           </div>
 
-          {/* Calendar Picker */}
+          {}
           <Calendar
             mode="single"
             selected={value ?? undefined}
@@ -180,7 +180,7 @@ export function DateTimePicker({
             autoFocus
           />
 
-          {/* Time Picker Controls */}
+          {}
           <div className="border-t p-3 flex items-center justify-between gap-3 bg-muted/20">
             <div className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground">
               <Clock className="size-3.5" />
@@ -194,7 +194,7 @@ export function DateTimePicker({
             />
           </div>
 
-          {/* Action Footer */}
+          {}
           <div className="border-t p-2 flex items-center justify-between gap-2 bg-muted/10">
             <Button
               type="button"

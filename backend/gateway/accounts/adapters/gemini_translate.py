@@ -102,7 +102,6 @@ def sanitize_function_name(name: Any) -> str:
     return sanitized[:64]
 
 
-# --- JSON Schema cleaning for Antigravity (formats/gemini.js parity) ---
 
 _GEMINI_SCHEMA_TYPES = {"string", "number", "integer", "boolean", "object", "array"}
 _GEMINI_SCHEMA_FIELDS = {
@@ -420,7 +419,6 @@ def normalize_claude_tool_result_turns(contents: list[dict[str, Any]]) -> list[d
     return normalized
 
 
-# --- OpenAI -> Gemini request translation ---
 
 
 def _extract_text(content: Any) -> str:
@@ -679,7 +677,6 @@ def chat_to_gemini(payload: dict[str, Any], model: str) -> dict[str, Any]:
     return result
 
 
-# --- Gemini -> OpenAI response translation ---
 
 
 def _gemini_finish_reason(reason: Any, had_tools: bool) -> str:

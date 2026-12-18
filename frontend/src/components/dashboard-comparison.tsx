@@ -37,7 +37,6 @@ type ComparisonRow = Subject & { data?: UsageAnalytics; error?: string }
 const MAX_SUBJECTS = 4
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i
 
-/** Explicit, bounded comparisons; never enumerate subjects to infer account totals. */
 export default function DashboardComparison({
   user,
   keys,

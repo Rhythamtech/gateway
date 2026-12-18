@@ -11,9 +11,6 @@ export type ChatPayload = {
   stream: boolean
 }
 
-/** Assistant UI states are excluded unless an answer completed successfully.
- * Stopped/failed partial answers remain visible but are not follow-up context.
- */
 export function conversationHistory(
   messages: (ModelMessage & { includeInHistory?: boolean })[]
 ): ModelMessage[] {

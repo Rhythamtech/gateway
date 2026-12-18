@@ -158,7 +158,6 @@ export function RequestMessagesView({
               ? JSON.stringify(msg.content, null, 2)
               : ""
 
-        // System Message: clean distinct block
         if (role === "system") {
           return (
             <div
@@ -193,7 +192,6 @@ export function RequestMessagesView({
           )
         }
 
-        // User Message: aligned right, bubble variant="default"
         if (role === "user") {
           return (
             <Message key={idx} align="end">
@@ -228,7 +226,6 @@ export function RequestMessagesView({
           )
         }
 
-        // Assistant Message: aligned left, bubble variant="outline" with markdown
         return (
           <div key={idx} className="flex flex-col gap-3">
             <Message align="start">
@@ -281,7 +278,7 @@ export function RequestMessagesView({
               </MessageContent>
             </Message>
 
-            {/* Tool Calls if present */}
+            {}
             {Array.isArray(msg?.tool_calls) && msg.tool_calls.length > 0 ? (
               <div className="ml-10 flex flex-col gap-2 rounded-lg bg-muted/30 p-3">
                 <div className="flex items-center justify-between">

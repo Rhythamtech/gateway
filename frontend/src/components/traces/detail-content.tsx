@@ -27,7 +27,7 @@ export function TraceDetailContent() {
   return (
     <PageContent>
       <div className="mx-auto flex w-full max-w-5xl flex-col gap-6">
-        {/* Navigation & Actions Bar */}
+        {}
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
             <Button asChild variant="outline" size="sm">

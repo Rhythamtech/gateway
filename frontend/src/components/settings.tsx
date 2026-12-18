@@ -16,6 +16,7 @@ import {
 import { useTheme, useThemeStyle } from "@/hooks/use-theme"
 import type { Theme, ThemeStyle } from "@/lib/theme"
 import { cn } from "@/lib/utils"
+import { ChangePasswordDialog } from "@/components/change-password-dialog"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
 import {
@@ -250,6 +251,10 @@ export function SettingsContent({ user }: { user: CurrentUser }) {
             <Badge variant="secondary" className="ml-auto shrink-0">
               {profile.role === "superuser" ? "Superuser" : "User"}
             </Badge>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-2 p-4 sm:px-5">
+            <p className="text-sm font-medium">Password</p>
+            <ChangePasswordDialog email={profile.email} />
           </div>
           <div className="flex flex-wrap items-center justify-between gap-2 p-4 sm:px-5">
             <p className="text-sm font-medium">API keys</p>

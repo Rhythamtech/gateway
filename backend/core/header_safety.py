@@ -6,11 +6,8 @@ from typing import Mapping
 
 from fastapi import HTTPException, status
 
-# RFC 9110 token characters.
 _HEADER_NAME_RE = re.compile(r"^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$")
 
-# Hop-by-hop headers, plus headers that would let a provider configuration
-# alter the structure of the outbound request itself.
 _DENIED_HEADERS = {
     "connection",
     "content-length",

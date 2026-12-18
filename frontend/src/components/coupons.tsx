@@ -202,7 +202,7 @@ function CouponOverviewSheet({
         </SheetHeader>
 
         <div className="flex-1 overflow-y-auto p-6 space-y-6">
-          {/* Header block with status & code */}
+          {}
           <div className="flex flex-col gap-3">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div className="flex items-center gap-2">
@@ -235,7 +235,7 @@ function CouponOverviewSheet({
             </div>
           </div>
 
-          {/* 4 Metric cards matching Tracer overview cards */}
+          {}
           <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             <div className="rounded-lg border bg-muted/20 p-3.5">
               <p className="text-xs font-medium text-muted-foreground">Credits</p>
@@ -272,7 +272,7 @@ function CouponOverviewSheet({
             </div>
           </div>
 
-          {/* Tabs: Redemptions | Settings | Metadata */}
+          {}
           <Tabs defaultValue="redemptions" className="min-w-0">
             <TabsList className="w-full justify-start border-b rounded-none p-0 bg-transparent h-10 gap-4">
               <TabsTrigger

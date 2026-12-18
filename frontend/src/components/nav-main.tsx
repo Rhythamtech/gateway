@@ -24,8 +24,6 @@ export function NavMain({
   flush = false,
 }: {
   label?: string
-  /** Drop the SidebarGroup padding so the nav aligns when placed inside
-      the padded SidebarFooter (it would otherwise be double-indented). */
   flush?: boolean
   items: {
     title: string

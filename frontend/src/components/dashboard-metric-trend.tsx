@@ -1,7 +1,6 @@
 import { Line, LineChart, YAxis } from "recharts"
 import { ChartContainer } from "@/components/ui/chart"
 
-/** Decorative summary of the same reported daily values exposed in the data table. */
 export function DashboardMetricTrend({
   values,
   color,

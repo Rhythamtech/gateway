@@ -1,8 +1,9 @@
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Response, status
 from sqlalchemy.orm import Session
 
 from backend.auth import service
 from backend.auth.dtos import (
+    ChangePasswordRequest,
     LoginRequest,
     RefreshRequest,
     RegisterRequest,
@@ -12,7 +13,7 @@ from backend.auth.dtos import (
     UserResponse,
 )
 from backend.core.database import get_db, get_write_db
-from backend.dependencies import require_superuser
+from backend.dependencies import get_current_user, require_superuser
 from backend.auth.models import User
 
 router = APIRouter(prefix="/auth", tags=["Auth"])
@@ -65,3 +66,13 @@ def login(
 )
 def refresh(data: RefreshRequest, db: Session = Depends(get_db)):
     return service.rotate_refresh_token(db, data.refresh_token)
+
+
+@router.post("/change-password", status_code=status.HTTP_204_NO_CONTENT)
+def change_password(
+    data: ChangePasswordRequest,
+    user: User = Depends(get_current_user),
+    db: Session = Depends(get_write_db),
+):
+    service.change_password(db, user, data)
+    return Response(status_code=status.HTTP_204_NO_CONTENT)

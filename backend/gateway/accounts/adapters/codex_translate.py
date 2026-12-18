@@ -176,7 +176,6 @@ def _chat_tools_to_responses(tools: Any) -> list[dict[str, Any]]:
         elif tool_type == "custom":
             out.append(copy.deepcopy(tool))
         elif tool_type is None and isinstance(tool.get("name"), str):
-            # Anthropic-shaped tools reaching the adapter directly.
             name = tool["name"].strip()[:MAX_TOOL_NAME_LEN]
             if not name:
                 continue
@@ -186,7 +185,6 @@ def _chat_tools_to_responses(tools: Any) -> list[dict[str, Any]]:
                 "description": str(tool.get("description") or ""),
                 "parameters": _normalize_tool_parameters(tool.get("input_schema") or tool.get("parameters")),
             })
-        # Hosted/other tool types are out of scope and dropped.
     return out
 
 
@@ -374,7 +372,6 @@ def build_codex_request(payload: dict[str, Any], session_id: str) -> dict[str, A
             result["client_metadata"] = payload["client_metadata"]
         body = result
 
-    # Executor transforms (9Router CodexExecutor.transformRequest, non-Lite path).
     if not body.get("input"):
         body["input"] = [{"type": "message", "role": "user", "content": [{"type": "input_text", "text": "..."}]}]
     _convert_system_to_developer(body)
