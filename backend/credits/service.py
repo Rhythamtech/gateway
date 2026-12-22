@@ -546,11 +546,18 @@ def finish_usage(db: Session, usage: CreditUsage, *, release: bool = False) -> N
     usage.status = "released" if release else "settled"
 
 
+def finish_recorded_usage(db: Session, usage: CreditUsage) -> None:
+    zero_usage = usage.input_tokens == 0 and usage.output_tokens == 0
+    if zero_usage:
+        usage.reason = "Provider reported zero token usage"
+    finish_usage(db, usage, release=zero_usage)
+
+
 def settle_request_usage(usage_id: str) -> None:
     with SessionLocal.begin() as db:
         usage = require_usage(db, usage_id)
         if usage.status == "usage_recorded":
-            finish_usage(db, usage)
+            finish_recorded_usage(db, usage)
 
 
 def release_undispatched_request(usage_id: str) -> None:
@@ -661,6 +668,11 @@ def recover_pending_usage(stale_seconds: int) -> None:
             .filter(
                 (CreditUsage.status == "usage_recorded")
                 | (
+                    (CreditUsage.status == "needs_review")
+                    & (CreditUsage.input_tokens == 0)
+                    & (CreditUsage.output_tokens == 0)
+                )
+                | (
                     CreditUsage.status.in_(("reserved", "dispatched"))
                     & (CreditUsage.updated_at < cutoff)
                 ),
@@ -671,8 +683,8 @@ def recover_pending_usage(stale_seconds: int) -> None:
             .all()
         )
         for usage in rows:
-            if usage.status == "usage_recorded":
-                finish_usage(db, usage)
+            if usage.status in ("usage_recorded", "needs_review"):
+                finish_recorded_usage(db, usage)
             elif usage.status == "reserved":
                 usage.reason = "Reservation expired before the request was dispatched"
                 finish_usage(db, usage, release=True)

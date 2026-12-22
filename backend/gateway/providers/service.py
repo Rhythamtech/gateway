@@ -23,6 +23,7 @@ from backend.core.header_safety import (
     serialize_custom_header,
 )
 from backend.core.http_safety import normalize_base_url, provider_api_url
+from backend.credits.calculation import error_token_usage
 from backend.gateway.provider_models.models import ProviderModel
 from backend.gateway.providers.dtos import (
     ProviderCreateRequest,
@@ -798,8 +799,8 @@ def provider_error_body(response: httpx.Response, body: bytes | bytearray) -> st
         return body.decode("utf-8", errors="replace")
 
 
-async def _read_provider_error(response: httpx.Response) -> str | None:
-    """Read a small diagnostic body without delaying an upstream rejection indefinitely."""
+async def read_provider_error(response: httpx.Response) -> str | None:
+    """Read a small error body without delaying an upstream rejection indefinitely."""
 
     body = bytearray()
     try:
@@ -811,6 +812,15 @@ async def _read_provider_error(response: httpx.Response) -> str | None:
     except (TimeoutError, httpx.HTTPError):
         return None
     return provider_error_body(response, body)
+
+
+def reported_error_usage(body: str | None, protocol: str) -> tuple[int, int] | None:
+    if body is None:
+        return None
+    try:
+        return error_token_usage(json.loads(body), protocol)
+    except (ValueError, RecursionError):
+        return None
 
 
 async def call_provider(
@@ -847,10 +857,7 @@ async def call_provider(
                 and bool(payload.get("tools"))
             )
             try:
-                body = (
-                    await _read_provider_error(response)
-                    if capture_error or check_tools else None
-                )
+                body = await read_provider_error(response)
             finally:
                 await response.aclose()
             diagnostic = (body or "").lower()
@@ -869,6 +876,7 @@ async def call_provider(
                 provider_status=response.status_code,
                 provider_response=body if capture_error else None,
                 automatic_tool_choice_rejected=automatic_tool_choice_rejected,
+                reported_usage=reported_error_usage(body, provider.protocol),
             )
 
         if not stream:

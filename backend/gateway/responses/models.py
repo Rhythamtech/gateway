@@ -2,6 +2,7 @@ import time
 import uuid
 from typing import Any
 
+from backend.core.errors import GatewayError
 from backend.gateway.streaming import sse
 
 
@@ -37,6 +38,8 @@ def responses_to_chat(payload: dict[str, Any]) -> dict[str, Any]:
                 messages.append({"role": "user", "content": item})
                 continue
 
+            if not isinstance(item, dict):
+                raise GatewayError(400, "invalid_request_error", "input items must be text or objects")
             item_type = item.get("type", "message")
 
             if item_type == "message":
@@ -78,6 +81,9 @@ def responses_to_chat(payload: dict[str, Any]) -> dict[str, Any]:
                     "tool_call_id": item.get("call_id", ""),
                     "content": text_of(item.get("output", "")),
                 })
+
+    else:
+        raise GatewayError(400, "invalid_request_error", "input must be text or an array of input items")
 
     tools = []
     for tool in payload.get("tools", []):

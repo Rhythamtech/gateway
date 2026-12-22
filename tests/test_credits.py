@@ -273,6 +273,33 @@ def test_reconciliation_retries_recorded_usage_and_retains_unknown_holds(credits
     assert balances(credits_db)[0].reserved_credits == "20.000000"
 
 
+def test_reconciliation_releases_existing_confirmed_zero_holds_once(credits_db):
+    fund_request(credits_db)
+    zero, unknown, partial, positive = (reserve() for _ in range(4))
+    with credits_db.writes.begin() as db:
+        for hold, tokens in (
+            (zero, (0, 0)), (unknown, (None, None)), (partial, (0, None)), (positive, (1, 0)),
+        ):
+            row = db.get(CreditUsage, hold.usage_id)
+            row.status = "needs_review"
+            row.input_tokens, row.output_tokens = tokens
+
+    service.recover_pending_usage(900)
+    service.recover_pending_usage(900)
+
+    with credits_db.reads() as db:
+        assert db.get(CreditUsage, zero.usage_id).status == "released"
+        for hold in (unknown, partial, positive):
+            assert db.get(CreditUsage, hold.usage_id).status == "needs_review"
+        entries = db.query(CreditEntry).filter_by(usage_id=zero.usage_id).all()
+        assert {entry.owner_type for entry in entries} == {"user", "provider"}
+        assert len(entries) == 2
+        assert all(entry.amount == 0 for entry in entries)
+    for balance in balances(credits_db):
+        assert balance.remaining_credits == "1000.000000"
+        assert balance.reserved_credits == "60.000000"
+
+
 def test_reconciliation_respects_deadline_for_both_pending_states(credits_db):
     from datetime import timedelta
 
@@ -1949,15 +1976,15 @@ def test_connect_error_after_headers_does_not_release_hold(client, credits_db, m
 
 
 @pytest.mark.parametrize("stream", [False, True])
-def test_provider_error_is_closed_without_reading_body(client, credits_db, monkeypatch, stream):
+def test_provider_error_body_read_is_bounded(client, credits_db, monkeypatch, stream):
     fund_request(credits_db)
     with credits_db.writes.begin() as db:
         db.get(User, "user").tracing_enabled = False
 
     class ProviderErrorBody(httpx.AsyncByteStream):
         async def __aiter__(self):
-            pytest.fail("The error response body should not be read")
-            yield b"private diagnostic"
+            yield b"x" * (16 * 1024 + 1)
+            pytest.fail("Reading should stop after the error body exceeds the cap")
 
     upstream_response = httpx.Response(429, stream=ProviderErrorBody())
     transport = httpx.MockTransport(lambda request: upstream_response)
@@ -2109,3 +2136,111 @@ def test_refresh_requires_an_active_user(client, credits_db):
 
     missing_token = create_refresh_token("deleted-user")
     assert client.post("/auth/refresh", json={"refresh_token": missing_token}).status_code == 401
+
+
+@pytest.mark.parametrize(
+    "path,field",
+    [
+        ("/v1/chat/completions", {"messages": ["invalid"]}),
+        ("/v1/messages", {"tools": "invalid"}),
+        ("/v1/responses", {"input": [42]}),
+    ],
+)
+def test_malformed_request_leaves_no_credit_hold(client, credits_db, monkeypatch, path, field):
+    fund_request(credits_db)
+    upstream = AsyncMock()
+    monkeypatch.setattr("backend.gateway.execution.call_provider", upstream)
+
+    result = client.post(
+        path, headers={"x-api-key": "test-key"}, json={"model": "a/model-a", **field}
+    )
+
+    assert result.status_code == 400
+    upstream.assert_not_called()
+    with credits_db.reads() as db:
+        assert db.query(CreditUsage).count() == 0
+
+
+@pytest.mark.parametrize(
+    "protocol,http_status,usage,outcome,remaining",
+    [
+        ("openai", 400, {"prompt_tokens": 0, "completion_tokens": 0}, "released", "1000.000000"),
+        ("openai", 400, {"prompt_tokens": 20, "completion_tokens": 5}, "settled", "997.500000"),
+        ("openai", 400, {"prompt_tokens": 0}, "needs_review", "1000.000000"),
+        ("openai", 400, {"prompt_tokens": 0, "completion_tokens": 0, "total_tokens": 7},
+         "needs_review", "1000.000000"),
+        ("openai", 400, None, "needs_review", "1000.000000"),
+        ("openai", 200, {"prompt_tokens": 0, "completion_tokens": 0}, "released", "1000.000000"),
+        ("anthropic", 400, {"input_tokens": 0, "output_tokens": 0, "cache_read_input_tokens": 10},
+         "settled", "999.000000"),
+    ],
+)
+def test_provider_error_uses_confirmed_tokens_without_tracing(
+    client, credits_db, monkeypatch, protocol, http_status, usage, outcome, remaining
+):
+    fund_request(credits_db)
+    with credits_db.writes.begin() as db:
+        db.get(User, "user").tracing_enabled = False
+        db.get(Provider, "provider").protocol = protocol
+
+    upstream_response = httpx.Response(http_status, json={
+        "error": {"message": "private upstream details"}, "usage": usage,
+    })
+    upstream = httpx.AsyncClient(transport=httpx.MockTransport(lambda request: upstream_response))
+    monkeypatch.setattr("backend.gateway.providers.service.get_client", lambda: upstream)
+    path = "/v1/messages" if protocol == "anthropic" else "/v1/chat/completions"
+    result = client.post(
+        path, headers={"x-api-key": "test-key"},
+        json={"model": "a/model-a", "max_tokens": 20},
+    )
+
+    assert result.status_code == (502 if http_status == 200 else http_status)
+    assert "private upstream details" not in result.text
+    assert upstream_response.is_closed
+    with credits_db.reads() as db:
+        row = db.query(CreditUsage).one()
+        assert row.status == outcome
+        assert db.query(CreditEntry).filter_by(usage_id=row.id).count() == (
+            0 if outcome == "needs_review" else 2
+        )
+    for balance in balances(credits_db):
+        assert balance.remaining_credits == remaining
+        assert (balance.reserved_credits != "0.000000") == (outcome == "needs_review")
+
+
+@pytest.mark.parametrize("terminal,prior_usage,expected", [
+    (True, False, "settled"),
+    (False, False, "needs_review"),
+    (True, True, "needs_review"),
+])
+def test_failed_stream_requires_complete_consistent_usage(
+    client, credits_db, monkeypatch, terminal, prior_usage, expected
+):
+    fund_request(credits_db)
+    body = ''
+    if prior_usage:
+        body = 'data: {"choices":[],"usage":{"prompt_tokens":30,"completion_tokens":5}}\n\n'
+    body += (
+        'data: {"error":{"message":"provider error"},'
+        '"usage":{"prompt_tokens":20,"completion_tokens":5}}\n\n'
+    )
+    if terminal:
+        body += "data: [DONE]\n\n"
+    upstream = httpx.AsyncClient(transport=httpx.MockTransport(
+        lambda request: httpx.Response(200, text=body)
+    ))
+    monkeypatch.setattr("backend.gateway.providers.service.get_client", lambda: upstream)
+
+    result = client.post(
+        "/v1/responses", headers={"x-api-key": "test-key"},
+        json={"model": "a/model-a", "input": "Hello", "stream": True},
+    )
+
+    assert "event: response.failed" in result.text
+    with credits_db.reads() as db:
+        row = db.query(CreditUsage).one()
+        assert row.status == expected
+    for balance in balances(credits_db):
+        assert balance.remaining_credits == (
+            "997.500000" if expected == "settled" else "1000.000000"
+        )

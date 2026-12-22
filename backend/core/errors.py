@@ -19,6 +19,7 @@ class GatewayError(Exception):
         provider_response: object = None,
         automatic_tool_choice_rejected: bool = False,
         proven_unsent: bool = False,
+        reported_usage: tuple[int, int] | None = None,
     ):
         self.status_code = status_code
         self.code = code
@@ -27,6 +28,7 @@ class GatewayError(Exception):
         self.provider_response = provider_response
         self.automatic_tool_choice_rejected = automatic_tool_choice_rejected
         self.proven_unsent = proven_unsent
+        self.reported_usage = reported_usage
         super().__init__(message)
 
 

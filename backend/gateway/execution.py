@@ -13,6 +13,7 @@ from starlette.concurrency import run_in_threadpool
 
 from backend.core.errors import GatewayError, request_timeout
 from backend.credits import service
+from backend.credits.calculation import error_token_usage, provider_token_usage
 from backend.gateway.accounts import service as accounts
 from backend.gateway.accounts.adapter import AccountAdapter, AccountRejected, get_adapter
 from backend.gateway.chat.models import anthropic_to_openai, openai_to_anthropic
@@ -22,7 +23,9 @@ from backend.gateway.providers.service import (
     count_anthropic_input_tokens,
     get_provider,
     provider_error_body,
+    read_provider_error,
     read_sse_data,
+    reported_error_usage,
 )
 from backend.gateway.routing import RouteCandidate, plan
 from backend.gateway.streaming import sse
@@ -44,7 +47,10 @@ def validate_credit_request(payload: dict[str, Any]) -> int | None:
         raise GatewayError(
             400, "unsupported_parameter", "Only text output is supported"
         )
-    for tool in payload.get("tools") or []:
+    tools = payload.get("tools")
+    if tools is not None and not isinstance(tools, list):
+        raise GatewayError(400, "invalid_request_error", "tools must be an array")
+    for tool in tools or []:
         if not isinstance(tool, dict) or tool.get("type") not in (None, "function"):
             raise GatewayError(
                 400,
@@ -57,7 +63,13 @@ def validate_credit_request(payload: dict[str, Any]) -> int | None:
         raise GatewayError(
             400, "invalid_request_error", "stream_options must be an object"
         )
-    validate_content(payload.get("messages", payload.get("input", [])))
+    messages = payload.get("messages")
+    if messages is not None and (
+        not isinstance(messages, list)
+        or any(not isinstance(message, dict) for message in messages)
+    ):
+        raise GatewayError(400, "invalid_request_error", "messages must be an array of objects")
+    validate_content(payload.get("messages", payload.get("input")))
     validate_content(payload.get("system", []))
     limits = [
         payload[key]
@@ -101,28 +113,6 @@ def validate_content(value: Any) -> None:
         for key in ("content", "output"):
             if key in value:
                 validate_content(value[key])
-
-
-def provider_token_usage(raw: dict[str, Any], protocol: str) -> tuple[int, int] | None:
-    def token_count(key: str, default=None):
-        value = raw.get(key, default)
-        return value if type(value) is int and 0 <= value <= 10_000_000 else None
-
-    if protocol == "anthropic":
-        components = [
-            token_count("input_tokens"),
-            token_count("cache_read_input_tokens", 0),
-            token_count("cache_creation_input_tokens", 0),
-        ]
-        output = token_count("output_tokens")
-        if any(value is None for value in components) or output is None:
-            return None
-        return sum(components), output
-    prompt = token_count("prompt_tokens")
-    output = token_count("completion_tokens")
-    if prompt is None or output is None:
-        return None
-    return prompt, output
 
 
 def dispatch_review_reason(error: BaseException) -> str:
@@ -232,6 +222,8 @@ class CreditExecution:
                 await run_in_threadpool(
                     service.release_unsent_dispatch, self.reservation.usage_id, reason
                 )
+            elif isinstance(exc, GatewayError) and exc.reported_usage is not None:
+                await run_in_threadpool(self.settle_tokens, exc.reported_usage)
             else:
                 await run_in_threadpool(
                     service.mark_for_review, self.reservation.usage_id, reason
@@ -257,9 +249,16 @@ class CreditExecution:
         except Exception:
             raise GatewayError(502, "upstream_error", "Provider request failed") from None
         if response.is_error or response.is_redirect:
-            await response.aclose()
+            try:
+                body = await read_provider_error(response) if response.is_error else None
+            finally:
+                await response.aclose()
+            # Codex uses the Responses API upstream, even when serving Chat Completions.
+            protocol = "responses" if self.provider.kind == "codex_login" else self.provider.protocol
             raise GatewayError(
-                502, "upstream_error", "Provider returned an error", provider_status=response.status_code
+                502, "upstream_error", "Provider returned an error",
+                provider_status=response.status_code,
+                reported_usage=reported_error_usage(body, protocol),
             )
         return response
 
@@ -280,6 +279,9 @@ class CreditExecution:
                 "Complete provider-reported token usage is unavailable",
             )
             return
+        self.settle_tokens(tokens)
+
+    def settle_tokens(self, tokens: tuple[int, int]) -> None:
         service.record_usage(
             self.reservation.usage_id, *tokens, self.provider_request_id
         )
@@ -296,6 +298,9 @@ class CreditExecution:
                     provider_response=self._error_response_body(),
                 ) from None
             if not isinstance(data, dict) or data.get("error") or data.get("type") == "error":
+                tokens = error_token_usage(data, self.provider.protocol)
+                if tokens is not None:
+                    await run_in_threadpool(self.settle_tokens, tokens)
                 raise GatewayError(
                     502, "upstream_error", "Provider returned an invalid response",
                     provider_status=self.response.status_code,
@@ -327,6 +332,7 @@ class CreditExecution:
         malformed_data = False
         finish_seen = False
         eof_usage: dict[str, Any] | None = None
+        failed_usage: tuple[int, int] | None = None
 
         def mark_malformed_data() -> None:
             nonlocal malformed_data
@@ -358,6 +364,15 @@ class CreditExecution:
                 previous_id = self.provider_request_id
                 if event.get("error") or "error" in (event.get("type"), event.get("event")):
                     self.stream_failed = True
+                    failed_usage = error_token_usage(event, self.provider.protocol)
+                    if failed_usage is not None:
+                        # A cumulative error report cannot erase usage already reported.
+                        for key, value in event["usage"].items():
+                            previous = self.raw_usage.get(key)
+                            if (key.endswith("_tokens") and type(value) is int
+                                    and type(previous) is int and value < previous):
+                                failed_usage = None
+                                break
                     if self.account is not None:
                         event = {
                             "type": "error",
@@ -407,6 +422,13 @@ class CreditExecution:
                         await self._mark_served()
                     if self.final_usage_received and not self.stream_failed:
                         await run_in_threadpool(self.finalize_usage)
+                    elif (
+                        failed_usage is not None
+                        and not malformed_data
+                        and failed_usage == provider_token_usage(self.raw_usage, self.provider.protocol)
+                        and (failed_usage[1] > 0 or not self.first_content_seen)
+                    ):
+                        await run_in_threadpool(self.settle_tokens, failed_usage)
                     else:
                         await run_in_threadpool(service.mark_for_review, self.reservation.usage_id,
                                                 "Stream did not provide trustworthy final usage")
