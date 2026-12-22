@@ -95,7 +95,9 @@ export function CopyButton({
         try {
           await navigator.clipboard.writeText(value)
           setCopied(true)
+          toast.success("Copied to clipboard.")
         } catch {
+          setCopied(false)
           toast.error("Unable to copy. Select and copy the text instead.")
         }
       }}

@@ -76,7 +76,14 @@ export function LandingCodePreview() {
   )
   const examples = codeExamples(origin)
 
+  React.useEffect(() => {
+    if (copyStatus !== "copied") return
+    const timer = window.setTimeout(() => setCopyStatus("idle"), 2000)
+    return () => window.clearTimeout(timer)
+  }, [copyStatus])
+
   async function handleCopy() {
+    setCopyStatus("idle")
     try {
       await navigator.clipboard.writeText(examples[activeTab])
       setCopyStatus("copied")
@@ -93,9 +100,9 @@ export function LandingCodePreview() {
           variant="ghost"
           size="sm"
           onClick={handleCopy}
-          className="text-muted-foreground"
+          className="min-w-20 text-muted-foreground"
         >
-          Copy code
+          {copyStatus === "copied" ? "Copied" : "Copy code"}
         </Button>
       </CardHeader>
       <CardContent className="p-0">

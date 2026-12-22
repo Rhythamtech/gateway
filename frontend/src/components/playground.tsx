@@ -210,6 +210,15 @@ export function PlaygroundContent({ user }: PlaygroundProps) {
   const [codeLang, setCodeLang] = React.useState<
     "curl" | "python" | "typescript"
   >("curl")
+  const [copiedCode, setCopiedCode] = React.useState<{ snippet: string } | null>(
+    null
+  )
+  React.useEffect(() => {
+    if (!copiedCode) return
+    const timer = window.setTimeout(() => setCopiedCode(null), 2000)
+    return () => window.clearTimeout(timer)
+  }, [copiedCode])
+
   const [exportDraft, setExportDraft] = React.useState(true)
   const [lastPayload, setLastPayload] = React.useState<ChatPayload | null>(null)
   const showCodePane = codeOpen && canShowCodePane
@@ -1119,6 +1128,7 @@ export function PlaygroundContent({ user }: PlaygroundProps) {
   const showDraft = exportDraft || !lastPayload
   const codeTitle = showDraft ? "Draft next request" : "Last dispatched request"
   const codeSnippet = codeOpen ? getCodeSnippet() : ""
+  const codeCopied = codeOpen && copiedCode?.snippet === codeSnippet
   const codeControls = (
     <div className="flex min-h-0 flex-1 flex-col gap-3 p-4">
       <div className="flex flex-wrap items-center justify-between gap-2 border-b pb-2.5">
@@ -1144,20 +1154,26 @@ export function PlaygroundContent({ user }: PlaygroundProps) {
         <Button
           size="sm"
           variant="outline"
-          className="h-8 gap-1.5 px-3 text-xs"
+          className="h-8 min-w-26 gap-1.5 px-3 text-xs"
           onClick={async () => {
             try {
               await navigator.clipboard.writeText(codeSnippet)
+              setCopiedCode({ snippet: codeSnippet })
               toast.success("Code copied to clipboard.")
             } catch {
+              setCopiedCode(null)
               toast.error(
                 "Could not copy. Select the code and copy it manually."
               )
             }
           }}
         >
-          <Copy data-icon="inline-start" />
-          Copy code
+          {codeCopied ? (
+            <Check data-icon="inline-start" />
+          ) : (
+            <Copy data-icon="inline-start" />
+          )}
+          {codeCopied ? "Copied" : "Copy code"}
         </Button>
       </div>
 

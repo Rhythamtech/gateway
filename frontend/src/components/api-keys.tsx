@@ -6,6 +6,7 @@ import {
   IconDotsVertical,
   IconPlus,
 } from "@tabler/icons-react"
+import { toast } from "sonner"
 
 import { useIsMobile } from "@/hooks/use-mobile"
 import {
@@ -220,7 +221,9 @@ export function ApiKeysContent({ user }: ApiKeysContentProps) {
     try {
       await navigator.clipboard.writeText(drawerState.secret)
       setCopied(true)
+      toast.success("API key copied.")
     } catch {
+      toast.error("Could not copy the API key. Select and copy it manually.")
     }
   }
 

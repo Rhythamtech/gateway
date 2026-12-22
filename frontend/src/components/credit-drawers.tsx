@@ -6,6 +6,7 @@ import {
   IconCopy,
   IconX,
 } from "@tabler/icons-react"
+import { toast } from "sonner"
 
 import {
   addProviderCredits,
@@ -129,7 +130,10 @@ function CopyableIdentifier({ value }: { value: string }) {
           try {
             await navigator.clipboard.writeText(value)
             setCopied(true)
+            toast.success("Identifier copied.")
           } catch {
+            setCopied(false)
+            toast.error("Could not copy. Select the identifier instead.")
           }
         }}
       >
