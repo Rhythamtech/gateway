@@ -72,12 +72,18 @@ export function CouponHistory({
           <Skeleton className="h-24 w-full" />
         ) : error ? (
           <p role="alert">{error}</p>
+        ) : couponId && !data?.items.length ? (
+          <p className="rounded-lg border border-dashed px-4 py-6 text-center text-sm text-muted-foreground">
+            No redemptions yet.
+          </p>
         ) : (
           <Table aria-label="Coupon redemptions">
             <TableHeader className="bg-muted/40">
               <TableRow>
                 <TableHead className="min-w-[130px]">Code</TableHead>
-                {couponId && <TableHead className="min-w-[180px]">User</TableHead>}
+                {couponId && (
+                  <TableHead className="min-w-[180px]">User</TableHead>
+                )}
                 <TableHead className="min-w-[100px]">Credits</TableHead>
                 <TableHead className="min-w-[160px]">Redeemed</TableHead>
                 <TableHead className="min-w-[180px]">Ledger entry</TableHead>
@@ -87,16 +93,18 @@ export function CouponHistory({
               {data?.items.length ? (
                 data.items.map((item) => (
                   <TableRow key={item.id}>
-                    <TableCell className="font-mono font-medium">{item.code}</TableCell>
+                    <TableCell className="font-mono font-medium">
+                      {item.code}
+                    </TableCell>
                     {couponId && (
-                      <TableCell className="font-mono text-xs text-muted-foreground break-all">
+                      <TableCell className="font-mono text-xs break-all text-muted-foreground">
                         {item.user_id}
                       </TableCell>
                     )}
-                    <TableCell className="font-mono tabular-nums font-medium">
+                    <TableCell className="font-mono font-medium tabular-nums">
                       {formatCredits(item.credits)}
                     </TableCell>
-                    <TableCell className="font-mono text-xs text-muted-foreground whitespace-nowrap">
+                    <TableCell className="font-mono text-xs whitespace-nowrap text-muted-foreground">
                       {(() => {
                         const date = parseApiTimestamp(item.created_at)
                         return date === null
@@ -104,7 +112,7 @@ export function CouponHistory({
                           : formatTimestampInDeviceZone(date)
                       })()}
                     </TableCell>
-                    <TableCell className="font-mono text-xs text-muted-foreground break-all">
+                    <TableCell className="font-mono text-xs break-all text-muted-foreground">
                       {item.credit_entry.id}
                     </TableCell>
                   </TableRow>

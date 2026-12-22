@@ -6,12 +6,15 @@ from backend.core.datetime_safety import UTCDateTime, to_utc
 from backend.credits.dtos import CreditAmount, CreditEntryResponse
 
 
+CouponCode = Annotated[str, Field(min_length=3, pattern=r"^[A-Za-z0-9_-]+$")]
+
+
 class Input(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
 
 class CodeInput(Input):
-    code: str = Field(min_length=3, max_length=64, pattern=r"^[A-Za-z0-9_-]+$")
+    code: CouponCode = Field(max_length=64)
 
     @field_validator("code", mode="before")
     @classmethod
@@ -20,6 +23,7 @@ class CodeInput(Input):
 
 
 class CouponCreate(CodeInput):
+    code: CouponCode = Field(max_length=7)
     name: str = Field(min_length=1, max_length=150)
     credits: CreditAmount
     enabled: bool = Field(default=True, strict=True)

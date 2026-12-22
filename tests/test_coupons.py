@@ -27,16 +27,16 @@ def coupons_db(credits_db, monkeypatch):
 
 
 def create(**changes):
-    return service.create_coupon(CouponCreate(**dict(dict(code="WELCOME100", name="Welcome", credits="100"), **changes)), "admin")
+    return service.create_coupon(CouponCreate(**dict(dict(code="WELCOME", name="Welcome", credits="100"), **changes)), "admin")
 
 
-def redeem(code="WELCOME100", key="request-001", user="user"):
+def redeem(code="WELCOME", key="request-001", user="user"):
     return service.redeem(RedeemCoupon(code=code, idempotency_key=key), user)
 
 
 def test_grant_replay_and_audit(coupons_db):
-    coupon = create(code=" welcome100 ")
-    receipt = redeem("welcome100")
+    coupon = create(code=" welcome ")
+    receipt = redeem("welcome")
     assert receipt.credits == "100.000000"
     assert receipt.credit_entry.actor_id == "user"
     service.update_coupon(coupon.id, CouponUpdate(enabled=False, name="Closed"), "admin")
@@ -55,6 +55,7 @@ def test_grant_replay_and_audit(coupons_db):
     {"credits": "0"}, {"credits": "-1"}, {"credits": "0.0000001"},
     {"credits": "9000000000001"}, {"max_redemptions": 0}, {"per_user_limit": 0},
     {"code": "A B"}, {"code": "ab"}, {"code": "éABC"},
+    {"code": "TOOLONG8"},
     {"starts_at": "2026-01-01T00:00:00"},
     {"starts_at": "2026-01-02T00:00:00Z", "expires_at": "2026-01-01T00:00:00Z"},
 ])
@@ -72,7 +73,7 @@ def test_invalid_patch(changes):
 def test_uniqueness_and_limits(coupons_db):
     create(per_user_limit=2)
     with pytest.raises(HTTPException) as error:
-        create(code="welcome100")
+        create(code="welcome")
     assert error.value.status_code == 409
     redeem()
     redeem(key="request-002")
@@ -164,19 +165,19 @@ def test_api_authorization_and_contract(coupons_db):
             yield db
     app.dependency_overrides[get_db] = database
     client = TestClient(app)
-    assert client.post("/coupons/redeem", json={"code": "WELCOME100", "idempotency_key": "request-001"}).status_code == 401
+    assert client.post("/coupons/redeem", json={"code": "WELCOME", "idempotency_key": "request-001"}).status_code == 401
     identity = "user"
     def current_user():
         with coupons_db.reads() as db:
             return db.get(User, identity)
     app.dependency_overrides[get_current_user] = current_user
     assert client.get("/coupons").status_code == 403
-    assert client.post("/coupons", json={"code": "WELCOME100", "name": "Welcome", "credits": "100"}).status_code == 403
+    assert client.post("/coupons", json={"code": "WELCOME", "name": "Welcome", "credits": "100"}).status_code == 403
     coupon = create()
     assert client.patch(f"/coupons/{coupon.id}", json={"enabled": False}).status_code == 403
     assert client.get(f"/coupons/{coupon.id}/redemptions").status_code == 403
     assert client.post("/coupons/redeem", json={"code": "UNKNOWN", "idempotency_key": "request-001"}).status_code == 404
-    assert client.post("/coupons/redeem", json={"code": "WELCOME100", "idempotency_key": "request-001"}).status_code == 200
+    assert client.post("/coupons/redeem", json={"code": "WELCOME", "idempotency_key": "request-001"}).status_code == 200
     assert client.get("/coupons/me/redemptions").json()["total"] == 1
     assert client.get("/coupons/me/redemptions?page_size=101").status_code == 422
     identity = "admin"
@@ -186,6 +187,14 @@ def test_api_authorization_and_contract(coupons_db):
     assert client.patch(f"/coupons/{coupon.id}", json={"credits": "200"}).status_code == 422
     assert client.patch(f"/coupons/{coupon.id}", json={"enabled": False}).status_code == 200
     assert client.post("/coupons", json={"code": "SECOND", "name": "Second", "credits": "1"}).status_code == 201
+    assert client.post("/coupons", json={"code": "TOOLONG8", "name": "Long", "credits": "1"}).status_code == 422
+
+
+def test_existing_long_code_remains_redeemable(coupons_db):
+    with coupons_db.writes.begin() as db:
+        db.add(Coupon(code="WELCOME100", name="Welcome", amount=100_000_000, created_by="admin"))
+
+    assert redeem("welcome100").credits == "100.000000"
 
 
 def test_migration_upgrade_and_repeat(coupons_db):
@@ -202,7 +211,7 @@ def test_migration_upgrade_and_repeat(coupons_db):
 
 def test_starts_at_defaults_to_now(coupons_db):
     before = utcnow()
-    coupon = create(code="AUTOTIME")
+    coupon = create(code="AUTOTIM")
     after = utcnow()
     assert coupon.starts_at is not None
     assert before <= coupon.starts_at <= after

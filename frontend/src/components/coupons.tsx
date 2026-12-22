@@ -21,36 +21,26 @@ import {
   FieldError,
 } from "@/components/ui/field"
 import {
-  Card,
-  CardHeader,
-  CardTitle,
-  CardDescription,
-  CardContent,
-  CardFooter,
-} from "@/components/ui/card"
-import {
-  Table,
-  TableHeader,
-  TableBody,
-  TableRow,
-  TableHead,
-  TableCell,
-} from "@/components/ui/table"
-import {
   Sheet,
   SheetContent,
+  SheetDescription,
+  SheetFooter,
   SheetHeader,
   SheetTitle,
+  SheetTrigger,
 } from "@/components/ui/sheet"
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from "@/components/ui/tabs"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { Skeleton } from "@/components/ui/skeleton"
 import { CouponHistory } from "@/components/coupon-history"
-import { Check, Copy, Eye } from "lucide-react"
+import {
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  Copy,
+  Plus,
+  RefreshCw,
+  Ticket,
+} from "lucide-react"
 
 function message(error: unknown) {
   return error instanceof Error
@@ -77,14 +67,15 @@ function availability(coupon: Coupon) {
 }
 
 function CouponStatusBadge({ status }: { status: string }) {
-  const variant =
+  const colors =
     status === "Available"
-      ? "secondary"
-      : status === "Expired" || status === "Exhausted"
-        ? "destructive"
-        : "outline"
+      ? "border-emerald-600/25 bg-emerald-600/8 text-emerald-800 dark:text-emerald-300"
+      : status === "Scheduled"
+        ? "border-sky-600/25 bg-sky-600/8 text-sky-800 dark:text-sky-300"
+        : "bg-muted/50 text-muted-foreground"
   return (
-    <Badge variant={variant} className="capitalize text-xs font-medium">
+    <Badge variant="outline" className={colors}>
+      <span aria-hidden="true" className="size-1.5 rounded-full bg-current" />
       {status}
     </Badge>
   )
@@ -92,10 +83,12 @@ function CouponStatusBadge({ status }: { status: string }) {
 
 function CopyButton({
   value,
-  label = "Copy",
+  label = "Copy code",
+  accessibleLabel = label,
 }: {
   value: string
   label?: string
+  accessibleLabel?: string
 }) {
   const [copied, setCopied] = React.useState(false)
   React.useEffect(() => {
@@ -107,13 +100,13 @@ function CopyButton({
     <Button
       variant="ghost"
       size="sm"
-      className="h-6 px-1.5 text-xs text-muted-foreground hover:text-foreground"
-      aria-label={label}
-      onClick={async (e) => {
-        e.stopPropagation()
+      className="shrink-0 text-muted-foreground hover:text-foreground"
+      aria-label={copied ? "Copied" : accessibleLabel}
+      onClick={async () => {
         try {
           await navigator.clipboard.writeText(value)
           setCopied(true)
+          toast.success("Copied to clipboard.")
         } catch {
           toast.error("Unable to copy. Select and copy the text instead.")
         }
@@ -124,6 +117,7 @@ function CopyButton({
       ) : (
         <Copy className="size-3.5" />
       )}
+      <span>{copied ? "Copied" : label}</span>
     </Button>
   )
 }
@@ -132,33 +126,27 @@ function CouponOverviewSheet({
   coupon,
   onClose,
   onUpdate,
-  revision,
+  restoreFocus,
 }: {
-  coupon: Coupon | null
+  coupon: Coupon
   onClose: () => void
   onUpdate: () => void
-  revision: number
+  restoreFocus: () => void
 }) {
   const [saving, setSaving] = React.useState(false)
-  const [current, setCurrent] = React.useState<Coupon | null>(coupon)
+  const [current, setCurrent] = React.useState(coupon)
 
-  React.useEffect(() => {
-    setCurrent(coupon)
-  }, [coupon])
-
-  if (!current) return null
-
-  async function handleSaveName(event: React.SubmitEvent<HTMLFormElement>) {
-    event.preventDefault()
-    if (!current || saving) return
-    const name = String(new FormData(event.currentTarget).get("name") ?? "").trim()
-    if (!name) return
+  async function save(
+    changes: Parameters<typeof updateCoupon>[1],
+    success: string
+  ) {
+    if (saving) return
     setSaving(true)
     try {
-      const updated = await updateCoupon(current.id, { name })
+      const updated = await updateCoupon(current.id, changes)
       setCurrent(updated)
       onUpdate()
-      toast.success("Coupon name updated")
+      toast.success(success)
     } catch (error) {
       toast.error(message(error))
     } finally {
@@ -166,207 +154,150 @@ function CouponOverviewSheet({
     }
   }
 
-  async function handleToggle() {
-    if (!current || saving) return
-    setSaving(true)
-    try {
-      const updated = await updateCoupon(current.id, {
-        enabled: !current.enabled,
-      })
-      setCurrent(updated)
-      onUpdate()
-      toast.success(updated.enabled ? "Coupon enabled" : "Coupon disabled")
-    } catch (error) {
-      toast.error(message(error))
-    } finally {
-      setSaving(false)
-    }
-  }
+  const facts = [
+    ["Credits per redemption", formatCredits(current.credits)],
+    [
+      "Redemptions",
+      `${current.redemption_count} / ${current.max_redemptions ?? "Unlimited"}`,
+    ],
+    ["Redemptions per user", current.per_user_limit],
+    ["Starts", dateLabel(current.starts_at)],
+    [
+      "Expires",
+      current.expires_at ? dateLabel(current.expires_at) : "No expiration",
+    ],
+  ]
 
   return (
     <Sheet
-      open={coupon !== null}
+      open
       onOpenChange={(open) => {
-        if (!open) onClose()
+        if (!open && !saving) onClose()
       }}
     >
       <SheetContent
-        aria-describedby={undefined}
-        side="right"
-        className="w-full sm:max-w-2xl md:max-w-3xl lg:max-w-4xl p-0 flex flex-col gap-0 overflow-hidden"
+        className="w-full gap-0 motion-reduce:animate-none sm:max-w-2xl"
+        onCloseAutoFocus={(event) => {
+          event.preventDefault()
+          restoreFocus()
+        }}
       >
-        <SheetHeader className="border-b px-6 py-4">
-          <SheetTitle className="text-base font-semibold">
-            Coupon details
-          </SheetTitle>
+        <SheetHeader className="border-b px-5 py-5 pr-12 sm:px-6 sm:pr-12">
+          <SheetTitle>Coupon details</SheetTitle>
+          <SheetDescription className="wrap-anywhere">
+            {current.name}
+          </SheetDescription>
         </SheetHeader>
-
-        <div className="flex-1 overflow-y-auto p-6 space-y-6">
-          {}
-          <div className="flex flex-col gap-3">
-            <div className="flex flex-wrap items-center justify-between gap-3">
-              <div className="flex items-center gap-2">
+        <div className="min-h-0 flex-1 space-y-6 overflow-y-auto p-5 sm:p-6">
+          <div className="rounded-xl border bg-muted/25">
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-2 p-4">
+              <code className="min-w-0 text-xl font-semibold tracking-tight wrap-anywhere">
+                {current.code}
+              </code>
+              <CopyButton value={current.code} />
+              <div className="sm:ml-auto">
                 <CouponStatusBadge status={availability(current)} />
-                <span className="text-xs text-muted-foreground font-mono">
-                  {dateLabel(current.created_at)}
-                </span>
-              </div>
-              <Button
-                variant={current.enabled ? "outline" : "default"}
-                size="sm"
-                disabled={saving}
-                onClick={handleToggle}
-              >
-                {current.enabled ? "Disable coupon" : "Enable coupon"}
-              </Button>
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h2 className="text-2xl font-bold font-mono tracking-tight text-foreground">
-                  {current.code}
-                </h2>
-                <CopyButton value={current.code} label="Copy coupon code" />
-              </div>
-              <p className="text-sm text-muted-foreground mt-0.5">{current.name}</p>
-              <div className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground font-mono">
-                <span>ID: {current.id}</span>
-                <CopyButton value={current.id} label="Copy coupon ID" />
               </div>
             </div>
+            <dl className="grid grid-cols-2 gap-x-4 gap-y-3 border-t border-dashed px-4 py-3 sm:grid-cols-3">
+              {facts.map(([label, value]) => (
+                <div key={label} className="min-w-0">
+                  <dt className="text-xs text-muted-foreground">{label}</dt>
+                  <dd className="mt-0.5 text-sm font-medium tabular-nums">
+                    {value}
+                  </dd>
+                </div>
+              ))}
+            </dl>
           </div>
 
-          {}
-          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            <div className="rounded-lg border bg-muted/20 p-3.5">
-              <p className="text-xs font-medium text-muted-foreground">Credits</p>
-              <p className="mt-1 text-lg font-bold tabular-nums text-foreground">
-                {formatCredits(current.credits)}
-              </p>
-              <p className="text-[11px] text-muted-foreground">Per redemption</p>
-            </div>
-            <div className="rounded-lg border bg-muted/20 p-3.5">
-              <p className="text-xs font-medium text-muted-foreground">Redemptions</p>
-              <p className="mt-1 text-lg font-bold tabular-nums text-foreground">
-                {current.redemption_count}
-              </p>
-              <p className="text-[11px] text-muted-foreground tabular-nums">
-                Limit: {current.max_redemptions ?? "Unlimited"}
-              </p>
-            </div>
-            <div className="rounded-lg border bg-muted/20 p-3.5">
-              <p className="text-xs font-medium text-muted-foreground">
-                Per-user limit
-              </p>
-              <p className="mt-1 text-lg font-bold tabular-nums text-foreground">
-                {current.per_user_limit}
-              </p>
-            </div>
-            <div className="rounded-lg border bg-muted/20 p-3.5">
-              <p className="text-xs font-medium text-muted-foreground">Expires</p>
-              <p className="mt-1 text-xs font-mono font-medium text-foreground">
-                {dateLabel(current.expires_at)}
-              </p>
-              <p className="text-[11px] text-muted-foreground">
-                Starts: {dateLabel(current.starts_at)}
-              </p>
-            </div>
-          </div>
-
-          {}
           <Tabs defaultValue="redemptions" className="min-w-0">
-            <TabsList className="w-full justify-start border-b rounded-none p-0 bg-transparent h-10 gap-4">
-              <TabsTrigger
-                value="redemptions"
-                className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-3 pb-2 text-xs font-medium"
-              >
-                Redemptions ({current.redemption_count})
-              </TabsTrigger>
-              <TabsTrigger
-                value="settings"
-                className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-3 pb-2 text-xs font-medium"
-              >
-                Settings
-              </TabsTrigger>
-              <TabsTrigger
-                value="metadata"
-                className="rounded-none border-b-2 border-transparent data-[state=active]:border-primary data-[state=active]:bg-transparent px-3 pb-2 text-xs font-medium"
-              >
-                Metadata
-              </TabsTrigger>
+            <TabsList aria-label="Coupon details sections">
+              <TabsTrigger value="redemptions">Redemptions</TabsTrigger>
+              <TabsTrigger value="settings">Settings</TabsTrigger>
+              <TabsTrigger value="metadata">Metadata</TabsTrigger>
             </TabsList>
-
-            <TabsContent value="redemptions" className="mt-4">
-              <CouponHistory
-                couponId={current.id}
-                revision={revision}
-              />
+            <TabsContent value="redemptions">
+              <CouponHistory couponId={current.id} />
             </TabsContent>
-
-            <TabsContent value="settings" className="mt-4 space-y-4">
-              <Card>
-                <CardHeader>
-                  <CardTitle className="text-base">Edit coupon name</CardTitle>
-                  <CardDescription>
-                    Credit amounts, codes and limits are fixed at creation.
-                  </CardDescription>
-                </CardHeader>
-                <CardContent>
-                  <form
-                    key={`${current.id}-${current.updated_at}`}
-                    onSubmit={handleSaveName}
+            <TabsContent
+              value="settings"
+              className="space-y-5 rounded-lg border p-4"
+            >
+              <form
+                onSubmit={(event) => {
+                  event.preventDefault()
+                  const name = String(
+                    new FormData(event.currentTarget).get("name") ?? ""
+                  ).trim()
+                  if (name) void save({ name }, "Coupon name updated")
+                }}
+              >
+                <Field>
+                  <FieldLabel htmlFor="coupon-sheet-name">Name</FieldLabel>
+                  <Input
+                    key={current.name}
+                    id="coupon-sheet-name"
+                    name="name"
+                    defaultValue={current.name}
+                    required
+                    maxLength={150}
+                    disabled={saving}
+                  />
+                  <Button
+                    type="submit"
+                    size="sm"
+                    disabled={saving}
+                    className="self-start"
                   >
-                    <FieldGroup>
-                      <Field>
-                        <FieldLabel htmlFor="coupon-sheet-name">Name</FieldLabel>
-                        <Input
-                          id="coupon-sheet-name"
-                          name="name"
-                          defaultValue={current.name}
-                          required
-                          maxLength={150}
-                          disabled={saving}
-                        />
-                      </Field>
-                      <Field>
-                        <Button type="submit" size="sm" disabled={saving}>
-                          {saving ? "Saving…" : "Save name"}
-                        </Button>
-                      </Field>
-                    </FieldGroup>
-                  </form>
-                </CardContent>
-              </Card>
-            </TabsContent>
-
-            <TabsContent value="metadata" className="mt-4">
-              <div className="rounded-lg border bg-card p-4">
-                <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2 text-xs">
-                  <div>
-                    <dt className="text-muted-foreground font-medium">Coupon ID</dt>
-                    <dd className="font-mono mt-0.5 break-all">{current.id}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-muted-foreground font-medium">Created by</dt>
-                    <dd className="font-mono mt-0.5 break-all">{current.created_by}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-muted-foreground font-medium">Starts at</dt>
-                    <dd className="font-mono mt-0.5">{dateLabel(current.starts_at)}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-muted-foreground font-medium">Expires at</dt>
-                    <dd className="font-mono mt-0.5">{dateLabel(current.expires_at)}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-muted-foreground font-medium">Created at</dt>
-                    <dd className="font-mono mt-0.5">{dateLabel(current.created_at)}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-muted-foreground font-medium">Updated at</dt>
-                    <dd className="font-mono mt-0.5">{dateLabel(current.updated_at)}</dd>
-                  </div>
-                </dl>
+                    Save name
+                  </Button>
+                </Field>
+              </form>
+              <div className="border-t pt-4">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  disabled={saving}
+                  onClick={() =>
+                    void save(
+                      { enabled: !current.enabled },
+                      current.enabled ? "Coupon disabled" : "Coupon enabled"
+                    )
+                  }
+                >
+                  {current.enabled ? "Disable coupon" : "Enable coupon"}
+                </Button>
               </div>
+            </TabsContent>
+            <TabsContent value="metadata" className="rounded-lg border p-4">
+              <dl className="grid gap-4 text-sm sm:grid-cols-2">
+                <div className="sm:col-span-2">
+                  <dt className="text-muted-foreground">Coupon ID</dt>
+                  <dd className="flex flex-wrap items-center gap-1">
+                    <code className="min-w-0 wrap-anywhere">{current.id}</code>
+                    <CopyButton
+                      value={current.id}
+                      label="Copy ID"
+                      accessibleLabel="Copy coupon ID"
+                    />
+                  </dd>
+                </div>
+                <div className="sm:col-span-2">
+                  <dt className="text-muted-foreground">Created by</dt>
+                  <dd className="font-mono wrap-anywhere">
+                    {current.created_by}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">Created</dt>
+                  <dd>{dateLabel(current.created_at)}</dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">Last updated</dt>
+                  <dd>{dateLabel(current.updated_at)}</dd>
+                </div>
+              </dl>
             </TabsContent>
           </Tabs>
         </div>
@@ -379,6 +310,8 @@ export function CouponsContent() {
   const [page, setPage] = React.useState(1)
   const [revision, setRevision] = React.useState(0)
   const [selected, setSelected] = React.useState<Coupon | null>(null)
+  const heading = React.useRef<HTMLHeadingElement>(null)
+  const detailsTrigger = React.useRef<HTMLButtonElement | null>(null)
   const key = `${page}:${revision}`
   const [result, setResult] = React.useState<{
     key: string
@@ -386,178 +319,233 @@ export function CouponsContent() {
     error?: string
   } | null>(null)
   const loading = result?.key !== key
-  const data = loading ? undefined : result?.data
+  const data = result?.data?.page === page ? result.data : undefined
   const error = loading ? "" : result?.error
+
   React.useEffect(() => {
     let active = true
     listCoupons(page)
       .then((data) => {
         if (active) setResult({ key, data })
       })
-      .catch((error) => {
+      .catch((error: unknown) => {
         if (active) setResult({ key, error: message(error) })
       })
     return () => {
       active = false
     }
   }, [page, key])
+
   function refresh() {
     setRevision((value) => value + 1)
   }
+
   return (
-    <div className="flex min-w-0 flex-col gap-6">
-      <header>
-        <h2 className="text-2xl font-semibold">Credit coupons</h2>
-      </header>
-      <CreateCoupon
-        onCreated={() => {
-          setPage(1)
-          refresh()
-        }}
-      />
-      <Card>
-        <CardHeader>
-          <CardTitle>Coupons</CardTitle>
-        </CardHeader>
-        <CardContent>
-          {loading ? (
-            <Skeleton className="h-32 w-full" />
-          ) : error ? (
-            <p role="alert">{error}</p>
-          ) : (
-            <Table aria-label="Coupons">
-              <TableHeader className="bg-muted/40">
-                <TableRow>
-                  <TableHead className="min-w-[160px]">Code / name</TableHead>
-                  <TableHead className="min-w-[100px]">Credits</TableHead>
-                  <TableHead className="min-w-[100px]">Status</TableHead>
-                  <TableHead className="min-w-[130px]">Redeemed / limit</TableHead>
-                  <TableHead className="min-w-[80px]">Per user</TableHead>
-                  <TableHead className="min-w-[150px]">Starts</TableHead>
-                  <TableHead className="min-w-[150px]">Expires</TableHead>
-                  <TableHead className="text-right min-w-[90px]">Actions</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {data?.items.length ? (
-                  data.items.map((coupon) => (
-                    <TableRow
-                      key={coupon.id}
-                      data-state={selected?.id === coupon.id ? "selected" : undefined}
-                      className="cursor-pointer hover:bg-muted/50 transition-colors"
-                      onClick={() => setSelected(coupon)}
-                    >
-                      <TableCell>
-                        <div className="flex flex-col gap-0.5">
-                          <span className="font-mono font-medium text-foreground hover:underline">
-                            {coupon.code}
-                          </span>
-                          <span
-                            className="text-xs text-muted-foreground truncate max-w-[200px]"
-                            title={coupon.name}
-                          >
-                            {coupon.name}
-                          </span>
-                        </div>
-                      </TableCell>
-                      <TableCell className="font-mono tabular-nums font-medium">
-                        {formatCredits(coupon.credits)}
-                      </TableCell>
-                      <TableCell>
-                        <CouponStatusBadge status={availability(coupon)} />
-                      </TableCell>
-                      <TableCell className="tabular-nums font-mono text-xs">
-                        {coupon.redemption_count} /{" "}
-                        {coupon.max_redemptions ?? "Unlimited"}
-                      </TableCell>
-                      <TableCell className="tabular-nums font-mono text-xs">
-                        {coupon.per_user_limit}
-                      </TableCell>
-                      <TableCell className="font-mono text-xs text-muted-foreground whitespace-nowrap">
-                        {dateLabel(coupon.starts_at)}
-                      </TableCell>
-                      <TableCell className="font-mono text-xs text-muted-foreground whitespace-nowrap">
-                        {dateLabel(coupon.expires_at)}
-                      </TableCell>
-                      <TableCell className="text-right">
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          className="h-7 px-2.5 text-xs gap-1"
-                          onClick={(e) => {
-                            e.stopPropagation()
-                            setSelected(coupon)
-                          }}
-                        >
-                          <Eye className="size-3.5" />
-                          View
-                        </Button>
-                      </TableCell>
-                    </TableRow>
-                  ))
-                ) : (
-                  <TableRow>
-                    <TableCell
-                      colSpan={8}
-                      className="h-24 text-center text-muted-foreground"
-                    >
-                      No coupons yet.
-                    </TableCell>
-                  </TableRow>
-                )}
-              </TableBody>
-            </Table>
+    <div className="min-w-0 space-y-6 pb-8">
+      <header className="flex flex-wrap items-end justify-between gap-x-6 gap-y-4">
+        <div>
+          <h1
+            ref={heading}
+            tabIndex={-1}
+            className="text-3xl font-semibold tracking-tight outline-none"
+          >
+            Credit coupons
+          </h1>
+          {data && (
+            <p className="mt-1 text-sm text-muted-foreground">
+              {data.total.toLocaleString()}{" "}
+              {data.total === 1 ? "coupon" : "coupons"}
+            </p>
           )}
-        </CardContent>
-        <CardFooter className="flex flex-wrap gap-3">
-          <Button variant="outline" onClick={refresh} disabled={loading}>
+        </div>
+        <CreateCoupon
+          onCreated={() => {
+            setPage(1)
+            refresh()
+          }}
+        />
+      </header>
+
+      <section
+        aria-label="Coupon inventory"
+        aria-busy={loading}
+        className="overflow-hidden rounded-xl border bg-card"
+      >
+        {loading && !data ? (
+          <div aria-label="Loading coupons" className="space-y-3 p-4">
+            <Skeleton className="h-12 w-full" />
+            <Skeleton className="h-12 w-full" />
+          </div>
+        ) : error ? (
+          <div role="alert" className="px-5 py-8">
+            <p className="font-medium">Could not load coupons</p>
+            <p className="mt-1 text-sm text-muted-foreground">{error}</p>
+            <Button
+              variant="outline"
+              size="sm"
+              className="mt-4"
+              onClick={refresh}
+            >
+              Try again
+            </Button>
+          </div>
+        ) : data?.items.length ? (
+          <ul role="list" className="divide-y">
+            {data.items.map((coupon) => (
+              <li
+                key={coupon.id}
+                className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-2 gap-y-2 px-3 py-3 sm:gap-x-4 sm:px-4"
+              >
+                <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-1">
+                  <code className="max-w-full rounded-sm bg-muted px-1.5 py-0.5 text-sm font-semibold wrap-anywhere">
+                    {coupon.code}
+                  </code>
+                  <span className="min-w-0 text-sm wrap-anywhere text-muted-foreground">
+                    {coupon.name}
+                  </span>
+                </div>
+                <div className="flex items-center gap-0.5">
+                  <CopyButton
+                    value={coupon.code}
+                    label="Copy"
+                    accessibleLabel={`Copy code ${coupon.code}`}
+                  />
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    aria-label={`Details for ${coupon.code}`}
+                    onClick={(event) => {
+                      detailsTrigger.current = event.currentTarget
+                      setSelected(coupon)
+                    }}
+                  >
+                    Details
+                    <ChevronRight aria-hidden="true" />
+                  </Button>
+                </div>
+                <div className="col-span-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground tabular-nums">
+                  <CouponStatusBadge status={availability(coupon)} />
+                  <span className="min-w-0 wrap-anywhere">
+                    {formatCredits(coupon.credits)} credits
+                    <span className="sr-only"> per redemption</span>
+                  </span>
+                  <span>
+                    {coupon.redemption_count} redeemed
+                    {coupon.max_redemptions === null
+                      ? " · Unlimited"
+                      : ` of ${coupon.max_redemptions}`}
+                  </span>
+                </div>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <div className="grid justify-items-center gap-2 px-5 py-12 text-center">
+            <Ticket
+              aria-hidden="true"
+              className="mb-1 size-6 text-muted-foreground"
+            />
+            <p className="font-medium">
+              {page === 1 ? "No coupons yet" : "No coupons on this page"}
+            </p>
+            {page === 1 && (
+              <p className="text-sm text-muted-foreground">
+                Use New coupon to create a credit code.
+              </p>
+            )}
+          </div>
+        )}
+
+        <div className="flex flex-wrap items-center justify-between gap-3 border-t bg-muted/25 px-4 py-3">
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={refresh}
+            disabled={loading}
+          >
+            <RefreshCw aria-hidden="true" />
             Refresh
           </Button>
-          <Button
-            variant="outline"
-            disabled={loading || page === 1}
-            onClick={() => setPage((value) => value - 1)}
+          <nav
+            aria-label="Coupon pagination"
+            className="flex flex-wrap items-center gap-2"
           >
-            Previous
-          </Button>
-          <span className="text-sm text-muted-foreground">
-            Page {page}
-            {data && ` · ${data.total} coupons`}
-          </span>
-          <Button
-            variant="outline"
-            disabled={
-              loading || !!error || !data || page * data.page_size >= data.total
-            }
-            onClick={() => setPage((value) => value + 1)}
-          >
-            Next
-          </Button>
-        </CardFooter>
-      </Card>
-      <CouponOverviewSheet
-        coupon={selected}
-        onClose={() => setSelected(null)}
-        onUpdate={() => {
-          refresh()
-        }}
-        revision={revision}
-      />
+            <Button
+              variant="outline"
+              size="icon-sm"
+              aria-label="Previous page"
+              disabled={loading || page === 1}
+              onClick={() => setPage(page - 1)}
+            >
+              <ChevronLeft aria-hidden="true" />
+            </Button>
+            <span
+              aria-live="polite"
+              className="min-w-16 text-center text-sm text-muted-foreground tabular-nums"
+            >
+              Page {page}
+              {data && data.total > 0
+                ? ` of ${Math.ceil(data.total / data.page_size)}`
+                : ""}
+            </span>
+            <Button
+              variant="outline"
+              size="icon-sm"
+              aria-label="Next page"
+              disabled={
+                loading ||
+                !!error ||
+                !data ||
+                page * data.page_size >= data.total
+              }
+              onClick={() => setPage(page + 1)}
+            >
+              <ChevronRight aria-hidden="true" />
+            </Button>
+          </nav>
+        </div>
+      </section>
+      {selected && (
+        <CouponOverviewSheet
+          key={selected.id}
+          coupon={selected}
+          onClose={() => setSelected(null)}
+          onUpdate={refresh}
+          restoreFocus={() => {
+            if (detailsTrigger.current?.isConnected)
+              detailsTrigger.current.focus()
+            else heading.current?.focus()
+          }}
+        />
+      )}
     </div>
   )
 }
 
+const couponCodeMaxLength = 7
+
 function CreateCoupon({ onCreated }: { onCreated: () => void }) {
   const [busy, setBusy] = React.useState(false)
   const [error, setError] = React.useState("")
-  const [expanded, setExpanded] = React.useState(false)
+  const [open, setOpen] = React.useState(false)
+  const [created, setCreated] = React.useState<Coupon | null>(null)
+  const [code, setCode] = React.useState("")
   const [expiresAt, setExpiresAt] = React.useState<Date | null>(null)
+
+  function generateCode() {
+    const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+    const bytes = crypto.getRandomValues(new Uint8Array(couponCodeMaxLength))
+    const generatedCode = Array.from(
+      bytes,
+      (byte) => alphabet[byte % alphabet.length]
+    ).join("")
+    setCode(generatedCode)
+  }
 
   async function submit(event: React.SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
     if (busy) return
-    const form = event.currentTarget
-    const values = new FormData(form)
+    const values = new FormData(event.currentTarget)
     const value = (name: string) => String(values.get(name) ?? "").trim()
 
     const now = new Date()
@@ -569,7 +557,7 @@ function CreateCoupon({ onCreated }: { onCreated: () => void }) {
     setBusy(true)
     setError("")
     try {
-      await createCoupon({
+      const coupon = await createCoupon({
         code: value("code"),
         name: value("name"),
         credits: value("credits"),
@@ -581,138 +569,194 @@ function CreateCoupon({ onCreated }: { onCreated: () => void }) {
           : null,
         per_user_limit: Number(value("per_user_limit")),
       })
-      form.reset()
-      setExpiresAt(null)
+      setCreated(coupon)
       onCreated()
-      toast.success("Coupon created")
     } catch (error) {
       setError(message(error))
     } finally {
       setBusy(false)
     }
   }
+  function changeOpen(nextOpen: boolean) {
+    if (busy) return
+    if (nextOpen) {
+      setCreated(null)
+      setCode("")
+      setExpiresAt(null)
+      setError("")
+    }
+    setOpen(nextOpen)
+  }
+
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Create a coupon</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <Button
-          variant="outline"
-          aria-expanded={expanded}
-          onClick={() => setExpanded((value) => !value)}
-        >
-          {expanded ? "Close form" : "New coupon"}
+    <Sheet open={open} onOpenChange={changeOpen}>
+      <SheetTrigger asChild>
+        <Button>
+          <Plus aria-hidden="true" />
+          New coupon
         </Button>
-        {expanded && (
-          <form onSubmit={submit} className="mt-6">
-            <FieldGroup>
-              <Field>
-                <FieldLabel htmlFor="new-coupon-code">Code</FieldLabel>
-                <Input
-                  id="new-coupon-code"
-                  name="code"
-                  required
-                  minLength={3}
-                  maxLength={64}
-                  pattern="[A-Za-z0-9_\-]+"
-                  disabled={busy}
-                />
-                <FieldDescription>
-                  3–64 letters, digits, hyphens or underscores.
-                </FieldDescription>
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="new-coupon-name">Name</FieldLabel>
-                <Input
-                  id="new-coupon-name"
-                  name="name"
-                  required
-                  maxLength={150}
-                  disabled={busy}
-                />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="new-coupon-credits">
-                  Credits per redemption
-                </FieldLabel>
-                <Input
-                  id="new-coupon-credits"
-                  name="credits"
-                  required
-                  inputMode="decimal"
-                  pattern="[0-9]+(\.[0-9]{1,6})?"
-                  disabled={busy}
-                />
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="new-coupon-max">
-                  Global redemption limit
-                </FieldLabel>
-                <Input
-                  id="new-coupon-max"
-                  name="max_redemptions"
-                  type="number"
-                  min={1}
-                  max={2147483647}
-                  step={1}
-                  disabled={busy}
-                />
-                <FieldDescription>
-                  Leave blank for unlimited redemptions.
-                </FieldDescription>
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="new-coupon-per-user">
-                  Redemptions per user
-                </FieldLabel>
-                <Input
-                  id="new-coupon-per-user"
-                  name="per_user_limit"
-                  type="number"
-                  required
-                  min={1}
-                  max={2147483647}
-                  step={1}
-                  defaultValue={1}
-                  disabled={busy}
-                />
-              </Field>
-              <Field>
-                <FieldLabel>Starts at</FieldLabel>
-                <div className="flex h-9 w-full items-center rounded-md border border-input bg-muted/40 px-3 py-1 text-sm text-muted-foreground select-none">
-                  Current time (immediate upon creation)
+      </SheetTrigger>
+      <SheetContent className="w-full gap-0 motion-reduce:animate-none sm:max-w-lg">
+        <SheetHeader className="border-b px-5 py-5 pr-12 sm:px-6 sm:pr-12">
+          <SheetTitle
+            key={created ? "created" : "new"}
+            tabIndex={created ? -1 : undefined}
+            ref={
+              created
+                ? (element) => {
+                    element?.focus()
+                  }
+                : undefined
+            }
+          >
+            {created ? "Coupon created" : "New coupon"}
+          </SheetTitle>
+          <SheetDescription>
+            {created
+              ? "Copy the code to share it."
+              : "The coupon becomes active as soon as you create it."}
+          </SheetDescription>
+        </SheetHeader>
+        {created ? (
+          <>
+            <div className="min-h-0 flex-1 overflow-y-auto p-5 sm:p-6">
+              <div className="rounded-xl border bg-muted/25">
+                <div className="flex flex-wrap items-center justify-between gap-3 px-4 py-3">
+                  <code className="min-w-0 text-2xl font-semibold tracking-tight wrap-anywhere">
+                    {created.code}
+                  </code>
+                  <CopyButton value={created.code} />
                 </div>
-                <FieldDescription>
-                  Coupons become active immediately upon creation.
-                </FieldDescription>
-              </Field>
-              <Field>
-                <FieldLabel htmlFor="new-coupon-expiry">
-                  Expires at (optional)
-                </FieldLabel>
-                <DateTimePicker
-                  id="new-coupon-expiry"
-                  value={expiresAt}
-                  onChange={setExpiresAt}
-                  disabled={busy}
-                  minDate={new Date()}
-                  placeholder="No expiration"
-                />
-                <FieldDescription>
-                  Choose a future date and time.
-                </FieldDescription>
-              </Field>
+                <div className="border-t border-dashed px-4 py-3">
+                  <p className="text-sm font-medium wrap-anywhere">
+                    {created.name}
+                  </p>
+                  <p className="text-sm text-muted-foreground">
+                    {formatCredits(created.credits)} credits per redemption
+                  </p>
+                </div>
+              </div>
+            </div>
+            <SheetFooter className="border-t px-5 sm:px-6">
+              <Button onClick={() => changeOpen(false)}>Done</Button>
+            </SheetFooter>
+          </>
+        ) : (
+          <form onSubmit={submit} className="flex min-h-0 flex-1 flex-col">
+            <div className="min-h-0 flex-1 overflow-y-auto p-5 sm:p-6">
+              <FieldGroup>
+                <Field>
+                  <FieldLabel htmlFor="new-coupon-code">Code</FieldLabel>
+                  <div className="flex flex-wrap gap-2">
+                    <Input
+                      id="new-coupon-code"
+                      name="code"
+                      value={code}
+                      onChange={(event) => setCode(event.target.value)}
+                      required
+                      minLength={3}
+                      maxLength={couponCodeMaxLength}
+                      pattern="[A-Za-z0-9_\-]+"
+                      autoCapitalize="characters"
+                      spellCheck={false}
+                      aria-describedby="coupon-code-hint"
+                      disabled={busy}
+                      className="min-w-28 flex-1 font-mono"
+                    />
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={generateCode}
+                      disabled={busy}
+                    >
+                      Generate code
+                    </Button>
+                  </div>
+                  <FieldDescription id="coupon-code-hint">
+                    3–{couponCodeMaxLength} letters, digits, hyphens or
+                    underscores.
+                  </FieldDescription>
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="new-coupon-name">Name</FieldLabel>
+                  <Input
+                    id="new-coupon-name"
+                    name="name"
+                    required
+                    maxLength={150}
+                    disabled={busy}
+                  />
+                </Field>
+                <Field>
+                  <FieldLabel htmlFor="new-coupon-credits">
+                    Credits per redemption
+                  </FieldLabel>
+                  <Input
+                    id="new-coupon-credits"
+                    name="credits"
+                    required
+                    inputMode="decimal"
+                    pattern="[0-9]+(\.[0-9]{1,6})?"
+                    disabled={busy}
+                  />
+                </Field>
+                <div className="grid gap-5 sm:grid-cols-2">
+                  <Field>
+                    <FieldLabel htmlFor="new-coupon-max">
+                      Global redemption limit
+                    </FieldLabel>
+                    <Input
+                      id="new-coupon-max"
+                      name="max_redemptions"
+                      type="number"
+                      min={1}
+                      max={2147483647}
+                      step={1}
+                      placeholder="Unlimited"
+                      disabled={busy}
+                    />
+                  </Field>
+                  <Field>
+                    <FieldLabel htmlFor="new-coupon-per-user">
+                      Redemptions per user
+                    </FieldLabel>
+                    <Input
+                      id="new-coupon-per-user"
+                      name="per_user_limit"
+                      type="number"
+                      required
+                      min={1}
+                      max={2147483647}
+                      step={1}
+                      defaultValue={1}
+                      disabled={busy}
+                    />
+                  </Field>
+                </div>
+                <Field>
+                  <FieldLabel htmlFor="new-coupon-expiry">
+                    Expiration (optional)
+                  </FieldLabel>
+                  <DateTimePicker
+                    id="new-coupon-expiry"
+                    value={expiresAt}
+                    onChange={setExpiresAt}
+                    disabled={busy}
+                    minDate={new Date()}
+                    placeholder="No expiration"
+                  />
+                </Field>
+              </FieldGroup>
+            </div>
+            <SheetFooter className="border-t px-5 sm:px-6">
               {error && <FieldError role="alert">{error}</FieldError>}
-              <Field>
-                <Button type="submit" disabled={busy}>
-                  {busy ? "Creating…" : "Create coupon"}
-                </Button>
-              </Field>
-            </FieldGroup>
+              <Button type="submit" disabled={busy}>
+                {busy ? "Creating…" : "Create coupon"}
+              </Button>
+            </SheetFooter>
           </form>
         )}
-      </CardContent>
-    </Card>
+      </SheetContent>
+    </Sheet>
   )
 }
